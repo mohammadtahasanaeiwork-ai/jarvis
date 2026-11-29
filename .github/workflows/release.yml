@@ -72,7 +72,7 @@ jobs:
           JARVIS_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           JARVIS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           JARVIS_KEYSTORE="$RUNNER_TEMP/release.jks" ./gradlew assembleRelease
           python3 scripts/check-apk-abis.py release
           for abi in arm64-v8a armeabi-v7a x86_64; do
@@ -96,4 +96,4 @@ jobs:
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" Jarvis-"${GITHUB_REF_NAME}"*.apk --title "Jarvis $GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" Jarvis-"${GITHUB_REF_NAME}"*.apk SHA256SUMS --title "Jarvis $GITHUB_REF_NAME" --generate-notes
