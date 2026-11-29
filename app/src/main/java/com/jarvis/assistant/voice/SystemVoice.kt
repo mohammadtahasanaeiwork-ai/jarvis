@@ -6,6 +6,7 @@ import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import java.util.UUID
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 /** Android's built-in text-to-speech. Completion callbacks run on the main thread. */
@@ -14,13 +15,15 @@ class SystemVoice(context: Context) : VoiceEngine {
     private val pending = ConcurrentHashMap<String, () -> Unit>()
     private var initDone = false
     private var ready = false
-    private val queued = mutableListOf<Pair<String, () -> Unit>>()
+    private val queued = mutableListOf<Triple<String, String?, () -> Unit>>()
+    @Volatile var lastLanguageError: String? = null
+        private set
 
     private val tts: TextToSpeech = TextToSpeech(context.applicationContext) { status ->
         main.post {
             initDone = true
             ready = status == TextToSpeech.SUCCESS
-            queued.forEach { (t, cb) -> if (ready) speak(t, cb) else cb() }
+            queued.forEach { (t, language, cb) -> if (ready) speakReady(t, language, cb) else cb() }
             queued.clear()
         }
     }
@@ -40,14 +43,28 @@ class SystemVoice(context: Context) : VoiceEngine {
         main.post(cb)
     }
 
-    override fun speak(text: String, onDone: () -> Unit) {
+    override fun speak(text: String, onDone: () -> Unit) = speak(text, null, onDone)
+
+    /** Uses the requested BCP-47 voice when installed; otherwise reports the missing voice and falls back safely. */
+    fun speak(text: String, languageTag: String?, onDone: () -> Unit) {
         main.post {
-            if (!initDone) { queued += text to onDone; return@post }
-            if (!ready) { onDone(); return@post }
-            val id = UUID.randomUUID().toString()
-            pending[id] = onDone
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+            if (!initDone) { queued += Triple(text, languageTag, onDone); return@post }
+            speakReady(text, languageTag, onDone)
         }
+    }
+
+    private fun speakReady(text: String, languageTag: String?, onDone: () -> Unit) {
+        if (!ready) { onDone(); return }
+        if (languageTag != null) {
+            val result = tts.setLanguage(Locale.forLanguageTag(languageTag))
+            lastLanguageError = if (result < TextToSpeech.LANG_AVAILABLE) {
+                "The phone does not have a $languageTag text-to-speech voice installed."
+            } else null
+            if (result < TextToSpeech.LANG_AVAILABLE) tts.setLanguage(Locale.getDefault())
+        }
+        val id = UUID.randomUUID().toString()
+        pending[id] = onDone
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
     }
 
     /** Stops speaking. Callbacks for the interrupted speech are dropped. */

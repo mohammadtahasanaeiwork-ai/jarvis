@@ -463,7 +463,7 @@ class JarvisService : Service() {
                     speaker.speak(prompt) { island { if (it.isShowing) it.speakingDone() } }
                 }
             }, 700)
-        } else if (settings.aiMode == AiMode.OFFLINE || locked) {
+        } else if ((settings.aiMode == AiMode.OFFLINE && settings.speechLanguage != "fa") || locked) {
             state = State.IDLE
             resumeListening()
             update("Unlock Jarvis and type your command, or install offline English recognition.")
@@ -471,7 +471,7 @@ class JarvisService : Service() {
             voice.stop() // Google's recognizer needs the microphone
             val heard: (String?) -> Unit = { text -> onHeard(text, followUp) }
             val listenOnline = {
-                if (!locked && settings.aiMode != AiMode.OFFLINE) google.listen(googleLanguage(), heard) else heard(null)
+                if (!locked && (settings.aiMode != AiMode.OFFLINE || settings.speechLanguage == "fa")) google.listen(googleLanguage(), heard) else heard(null)
             }
             if (followUp) listenOnline() else say(wakePrompt(), then = listenOnline)
         }
@@ -483,7 +483,11 @@ class JarvisService : Service() {
     /** Offline English recognition, unless the user chose Hindi/Hinglish (then Google's recognizer is used). */
     private val useOfflineAsr get() = voice.canTranscribe && settings.speechLanguage == "en"
 
-    private fun googleLanguage(): String? = if (settings.speechLanguage == "hi") "hi-IN" else null
+    private fun googleLanguage(): String? = when (settings.speechLanguage) {
+        "hi" -> "hi-IN"
+        "fa" -> "fa-IR"
+        else -> null
+    }
 
     private fun onHeard(text: String?, followUp: Boolean = false, interrupted: Boolean = false) {
         if (state != State.LISTENING_COMMAND) return
@@ -1152,7 +1156,7 @@ class JarvisService : Service() {
                     }
                     if (isCancelled) got(null)
                     else if (useOfflineAsr) voice.listenForCommand(10_000) { got(it) }
-                    else if (settings.aiMode == AiMode.OFFLINE) got(null)
+                    else if (settings.aiMode == AiMode.OFFLINE && settings.speechLanguage != "fa") got(null)
                     else { voice.stop(); google.listen(googleLanguage()) { got(it); if (voice.hasWakeWord) voice.start() } }
                 }
             }
@@ -1238,7 +1242,7 @@ class JarvisService : Service() {
         private const val TRIM_RUNNING_CRITICAL = 15 // ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
 
         private const val CHAT_PROMPT = "You are Jarvis, a helpful Android phone assistant. " +
-            "Reply naturally and concisely in the user's language, including Hindi or Hinglish. " +
+            "Reply naturally and concisely in the user's language, including Persian (Farsi), English, Hindi or Hinglish. " +
             "You are in conversation mode and cannot operate the phone in this mode. " +
             "Never claim you performed a phone action."
 

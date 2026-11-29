@@ -39,13 +39,15 @@ class Speaker(context: Context) {
 
     /** The last problem with the chosen voice, for Settings. */
     val lastError: String?
-        get() = configurationError ?: if (cloudConfig() != null || settings.voiceEngine in CLOUD_VOICES.map { it.id }) cloud.lastError else Kokoro.lastError
+        get() = configurationError ?: if (usedSystem) system.lastLanguageError
+        else if (cloudConfig() != null || settings.voiceEngine in CLOUD_VOICES.map { it.id }) cloud.lastError else Kokoro.lastError
 
     fun speak(text: String, onDone: () -> Unit = {}) {
         val config = cloudConfig()
         configurationError = null
         if (settings.aiMode == AiMode.OFFLINE) {
-            if (kokoroReady) Kokoro.speak(app, text, settings.kokoroSpeaker, settings.voiceSpeed, onDone)
+            if (settings.speechLanguage == "fa") speakLocally(text, onDone)
+            else if (kokoroReady) Kokoro.speak(app, text, settings.kokoroSpeaker, settings.voiceSpeed, onDone)
             else android.os.Handler(android.os.Looper.getMainLooper()).post(onDone)
         } else if (config != null && Endpoints.secure(config.baseUrl)) {
             usedCloud = true
@@ -58,6 +60,12 @@ class Speaker(context: Context) {
     }
 
     private fun speakLocally(text: String, onDone: () -> Unit) {
+        if (settings.speechLanguage == "fa") {
+            usedSystem = true
+            measurable = false
+            system.speak(text, "fa-IR", onDone)
+            return
+        }
         if (settings.aiMode == AiMode.OFFLINE) { speak(text, onDone); return }
         // Kokoro when chosen, or as the fallback for a cloud voice; otherwise Android's voice.
         if (kokoroReady && settings.voiceEngine != "system") {
