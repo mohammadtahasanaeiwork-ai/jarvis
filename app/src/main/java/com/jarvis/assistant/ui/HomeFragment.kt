@@ -26,8 +26,42 @@ class HomeFragment : Fragment() {
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
         _ui = FragmentHomeBinding.inflate(inflater, container, false)
         settings = Settings(requireContext())
+        ui.chatSwitch.isChecked = settings.chatEnabled
+        ui.voiceSwitch.isChecked = settings.voiceEnabled
+        ui.wakeStandbySwitch.isChecked = settings.wakeStandbyEnabled
+        ui.chatSwitch.setOnCheckedChangeListener { _, enabled ->
+            settings.chatEnabled = enabled
+            JarvisService.syncModes(requireContext())
+            refresh()
+        }
+        ui.voiceSwitch.setOnCheckedChangeListener { _, enabled ->
+            settings.voiceEnabled = enabled
+            val synced = JarvisService.syncModes(requireContext())
+            if (!synced) {
+                Toast.makeText(requireContext(), getString(R.string.needs_mic), Toast.LENGTH_LONG).show()
+                requireActivity().requestPermissions(Setup.PERMISSIONS, 1)
+            }
+            refresh()
+        }
+        ui.wakeStandbySwitch.setOnCheckedChangeListener { _, enabled ->
+            settings.wakeStandbyEnabled = enabled
+            val synced = JarvisService.syncModes(requireContext())
+            if (!synced) {
+                Toast.makeText(requireContext(), getString(R.string.needs_mic), Toast.LENGTH_LONG).show()
+                requireActivity().requestPermissions(Setup.PERMISSIONS, 1)
+            }
+            refresh()
+        }
         ui.powerButton.setOnClickListener {
-            if (JarvisService.running) JarvisService.stop(requireContext()) else startJarvis()
+            if (settings.switchedOn) JarvisService.stop(requireContext())
+            else {
+                settings.switchedOn = true
+                val synced = JarvisService.syncModes(requireContext())
+                if (!synced) {
+                    Toast.makeText(requireContext(), getString(R.string.needs_mic), Toast.LENGTH_LONG).show()
+                    requireActivity().requestPermissions(Setup.PERMISSIONS, 1)
+                }
+            }
             ui.root.postDelayed({ if (_ui != null) refresh() }, 400)
         }
         ui.abortButton.setOnClickListener { if (JarvisService.running) startJarvis(JarvisService.ACTION_STOP_TASK) }
@@ -82,7 +116,8 @@ class HomeFragment : Fragment() {
     private fun refresh() {
         val ctx = requireContext()
         ui.wakeExample.text = getString(R.string.wake_example, settings.wakePromptPhrase)
-        val running = JarvisService.running
+        val modes = settings.modes
+        val running = settings.switchedOn && JarvisService.running
         val phase = if (running) JarvisService.phase else Phase.OFF
         ui.reactor.mode = when (phase) {
             Phase.OFF -> ArcReactorView.Mode.OFF
@@ -102,7 +137,15 @@ class HomeFragment : Fragment() {
         ui.lastResult.text = getString(R.string.last_task, last)
         ui.abortButton.visibility = if (phase == Phase.WORKING) View.VISIBLE else View.GONE
 
-        ui.powerButton.text = getString(if (running) R.string.turn_off else R.string.turn_on)
+        ui.powerButton.text = getString(if (settings.switchedOn) R.string.turn_off else R.string.turn_on)
+        ui.chatSwitch.isChecked = settings.chatEnabled
+        ui.voiceSwitch.isChecked = settings.voiceEnabled
+        ui.wakeStandbySwitch.isChecked = settings.wakeStandbyEnabled
+        ui.commandInput.isEnabled = modes.chatAvailable
+        ui.sendButton.isEnabled = modes.chatAvailable
+        ui.talkButton.visibility = if (modes.voiceAvailable) View.VISIBLE else View.GONE
+        if (!settings.switchedOn) ui.statusText.text = getString(R.string.home_off_status)
+        else if (!modes.serviceNeeded) ui.statusText.text = getString(R.string.all_channels_off)
         // Primary button when off; quiet outlined button when on.
         ui.powerButton.backgroundTintList = ColorStateList.valueOf(ctx.color(if (running) R.color.surface_high else R.color.accent))
         val fg = ctx.color(if (running) R.color.text else R.color.on_accent)
@@ -123,6 +166,10 @@ class HomeFragment : Fragment() {
     private fun runTypedCommand() {
         val task = ui.commandInput.text.toString().trim()
         if (task.isEmpty()) return
+        if (!settings.modes.chatAvailable) {
+            Toast.makeText(requireContext(), getString(R.string.chat_disabled), Toast.LENGTH_SHORT).show()
+            return
+        }
         // Get out of the way so the agent can use the phone.
         if (startJarvis(JarvisService.ACTION_RUN, task)) {
             ui.commandInput.setText("")

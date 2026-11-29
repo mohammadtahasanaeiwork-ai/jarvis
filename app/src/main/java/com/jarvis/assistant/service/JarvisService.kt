@@ -147,6 +147,9 @@ class JarvisService : Service() {
     private val privacyPrefs by lazy { getSharedPreferences("jarvis", MODE_PRIVATE) }
     private val modeChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == "ai_mode" && !destroyed) endPrivateWork()
+        if (key in setOf("switched_on", "chat_enabled", "voice_enabled", "wake_standby_enabled") && !destroyed) {
+            main.post { if (!destroyed) applyModeState() }
+        }
     }
     private val screenOff = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = endPrivateWork()
@@ -191,10 +194,7 @@ class JarvisService : Service() {
         ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
         createChannel()
         try {
-            ServiceCompat.startForeground(
-                this, NOTIFICATION_ID, notification("Starting…"),
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0
-            )
+            ServiceCompat.startForeground(this, NOTIFICATION_ID, notification("Starting…"), foregroundServiceType())
         } catch (e: Exception) {
             // Android refuses microphone services without the permission, or when started from the background.
             Log.w(TAG, "could not start in the foreground", e)
@@ -233,9 +233,43 @@ class JarvisService : Service() {
                     update("Say \"${settings.wakePromptPhrase}\"")
                 }
             }
-            ACTION_LISTEN -> if (state == State.IDLE) onWakeWord()
+            ACTION_LISTEN -> if (settings.voiceEnabled && state == State.IDLE) onWakeWord()
+            ACTION_MODES_CHANGED -> applyModeState()
         }
         return START_STICKY
+    }
+
+    private fun foregroundServiceType(): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return 0
+        val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        return if (settings.modes.needsMicrophone && hasMic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+    }
+
+    private fun applyModeState() {
+        if (destroyed) return
+        val modes = settings.modes
+        if (!settings.switchedOn || !modes.serviceNeeded) {
+            stopSelf()
+            return
+        }
+        val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        if (modes.needsMicrophone && !hasMic && !modes.chatAvailable) {
+            update("Microphone permission is required for Voice or Wake Standby.")
+            stopSelf()
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            runCatching {
+                ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(status), foregroundServiceType())
+            }.onFailure { Log.w(TAG, "Could not update foreground service type", it) }
+        }
+        if (!modes.voiceAvailable) {
+            stopSpeaking()
+            voice.stop()
+            google.cancel()
+        }
+        resumeListening()
     }
 
     override fun onTrimMemory(level: Int) {
@@ -322,6 +356,7 @@ class JarvisService : Service() {
      * so Jarvis never hears itself.
      */
     private fun say(text: String, interruptible: Boolean = false, then: () -> Unit = {}) {
+        if (!settings.voiceEnabled) { main.post(then); return }
         if (locked && text != UNLOCK_PROMPT) { main.post(then); return }
         val id = ++speechId
         val bargeIn = interruptible && settings.interruptByTalking && voice.canTranscribe && voice.isListening
@@ -362,6 +397,10 @@ class JarvisService : Service() {
 
     private fun onWakeWord() {
         if (destroyed) return
+        if (!settings.voiceEnabled) {
+            update("Wake word detected. Voice interaction is turned off.")
+            return
+        }
         if (state != State.LISTENING_COMMAND) {
             trace.begin("wake")
             warmLocalModel()
@@ -407,6 +446,7 @@ class JarvisService : Service() {
      * "Yes?" if they pause; for a [followUp] it waits quietly for a few seconds and gives up silently.
      */
     private fun listen(promptIfQuiet: Boolean, followUp: Boolean = false, interrupted: Boolean = false) {
+        if (!settings.voiceEnabled) { state = State.IDLE; resumeListening(); return }
         state = State.LISTENING_COMMAND
         update("Listening…")
         speaker.warmUp() // load the voice now, so the reply has no delay
@@ -542,7 +582,7 @@ class JarvisService : Service() {
                 activeSession = session
                 if (isStale(id)) session.cancel()
                 // Speak the answer sentence by sentence while it is still being written.
-                val streamer = if (settings.streamReplies) {
+                val streamer = if (settings.streamReplies && settings.voiceEnabled) {
                     ReplyStreamer({ run -> main.post { run() } }, prepare = { speaker.prepare(it) }) { text, done ->
                         cancelAck() // the answer has started: no acknowledgement over it
                         trace.mark("firstSpeech")
@@ -1036,6 +1076,18 @@ class JarvisService : Service() {
     /** Goes back to waiting for "Hey Jarvis" (loading any models downloaded since). */
     private fun resumeListening() {
         if (destroyed || !settings.switchedOn || state != State.IDLE) return
+        val modes = settings.modes
+        if (!modes.needsMicrophone) {
+            voice.stop()
+            google.cancel()
+            update(if (modes.chatAvailable) "Chat ready. Voice is off." else "All interaction channels are off.")
+            return
+        }
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            voice.stop()
+            update("Microphone permission is required for Voice or Wake Standby.")
+            return
+        }
         voice.echoCancellation = settings.interruptByTalking
         voice.load { error ->
             if (destroyed || state != State.IDLE) return@load
@@ -1171,6 +1223,7 @@ class JarvisService : Service() {
         const val ACTION_LISTEN = "com.jarvis.assistant.LISTEN"
         const val ACTION_STOP_TASK = "com.jarvis.assistant.STOP_TASK"
         const val ACTION_SHUTDOWN = "com.jarvis.assistant.SHUTDOWN"
+        const val ACTION_MODES_CHANGED = "com.jarvis.assistant.MODES_CHANGED"
         const val EXTRA_TASK = "task"
         /** How long to wait for a follow-up after a reply. */
         private const val FOLLOW_UP_MS = 6000L
@@ -1207,15 +1260,30 @@ class JarvisService : Service() {
         /** Set by the visible activity to mirror status changes. Called on the main thread. */
         var statusListener: ((String) -> Unit)? = null
 
-        /** Returns false if Jarvis can't start yet because microphone permission is missing. */
+        /** Starts Jarvis; chat-only operation does not require microphone permission. */
         fun start(context: Context, action: String? = null, task: String? = null): Boolean {
-            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                return false
-            }
-            Settings(context).switchedOn = true
-            val intent = Intent(context, JarvisService::class.java).setAction(action).putExtra(EXTRA_TASK, task)
-            ContextCompat.startForegroundService(context, intent)
+            val settings = Settings(context)
+            settings.switchedOn = true
+            val modes = settings.modes
+            val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if ((action == ACTION_LISTEN || (modes.needsMicrophone && !modes.chatAvailable)) && !hasMic) return false
+            if (!modes.serviceNeeded) return true
+            ContextCompat.startForegroundService(context, Intent(context, JarvisService::class.java).setAction(action).putExtra(EXTRA_TASK, task))
             return true
+        }
+
+        /** Reconcile the service with Master, Chat, Voice and Wake Standby. */
+        fun syncModes(context: Context): Boolean {
+            val settings = Settings(context)
+            val modes = settings.modes
+            if (!settings.switchedOn || !modes.serviceNeeded) {
+                context.stopService(Intent(context, JarvisService::class.java))
+                return true
+            }
+            val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if (modes.needsMicrophone && !hasMic && !modes.chatAvailable) return false
+            ContextCompat.startForegroundService(context, Intent(context, JarvisService::class.java).setAction(ACTION_MODES_CHANGED))
+            return !modes.needsMicrophone || hasMic
         }
 
         /** Turns Jarvis off and keeps it off until the user turns it on again. */
@@ -1227,7 +1295,7 @@ class JarvisService : Service() {
 
         /** For automatic starts (boot, phone control connecting): only if the user left Jarvis on. */
         fun startIfSwitchedOn(context: Context) {
-            if (Settings(context).switchedOn) start(context)
+            if (Settings(context).switchedOn) syncModes(context)
         }
     }
 }

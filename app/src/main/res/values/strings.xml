@@ -238,4 +238,9 @@
     <string name="steps_load_failed">Couldn’t load the recorded steps.</string>
     <string name="no_steps">No steps were recorded for this task.</string>
     <string name="step_of">Step %1$d of %2$d\n\n%3$s</string>
+    <string name="chat_enabled">Chat · text interaction</string>
+    <string name="voice_enabled">Voice · microphone and spoken replies</string>
+    <string name="wake_standby">Wake Standby · detect wake word while Voice is off</string>
+    <string name="all_channels_off">Jarvis is on, but all interaction channels are off.</string>
+    <string name="chat_disabled">Chat is turned off. Enable it to send text messages.</string>
 </resources>

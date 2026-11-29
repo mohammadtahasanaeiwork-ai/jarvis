@@ -109,6 +109,21 @@ class Settings(context: Context) {
         get() = prefs.getBoolean("switched_on", false)
         set(v) = prefs.edit().putBoolean("switched_on", v).apply()
 
+    var chatEnabled: Boolean
+        get() = prefs.getBoolean("chat_enabled", true)
+        set(v) = prefs.edit().putBoolean("chat_enabled", v).apply()
+
+    var voiceEnabled: Boolean
+        get() = prefs.getBoolean("voice_enabled", true)
+        set(v) = prefs.edit().putBoolean("voice_enabled", v).apply()
+
+    var wakeStandbyEnabled: Boolean
+        get() = prefs.getBoolean("wake_standby_enabled", false)
+        set(v) = prefs.edit().putBoolean("wake_standby_enabled", v).apply()
+
+    val modes: JarvisModes
+        get() = JarvisModes(switchedOn, chatEnabled, voiceEnabled, wakeStandbyEnabled)
+
     var startOnBoot: Boolean
         get() = prefs.getBoolean("boot", false)
         set(v) = prefs.edit().putBoolean("boot", v).apply()
