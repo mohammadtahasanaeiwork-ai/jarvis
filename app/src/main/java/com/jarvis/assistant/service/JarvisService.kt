@@ -268,6 +268,8 @@ class JarvisService : Service() {
             stopSpeaking()
             voice.stop()
             google.cancel()
+            // Free the heavyweight neural TTS model; it reloads only when Voice is enabled again.
+            Kokoro.unload()
         }
         resumeListening()
     }
