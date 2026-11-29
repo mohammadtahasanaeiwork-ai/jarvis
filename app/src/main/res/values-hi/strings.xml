@@ -245,4 +245,13 @@
     <string name="wake_standby">Wake Standby · Voice बंद होने पर wake word पहचानें</string>
     <string name="all_channels_off">Jarvis चालू है, लेकिन बातचीत के सभी माध्यम बंद हैं।</string>
     <string name="chat_disabled">Chat बंद है। टेक्स्ट संदेश भेजने के लिए इसे चालू करें।</string>
+    <string name="section_backup">बैकअप और पुनर्स्थापना</string>
+    <string name="backup_description">Jarvis की सेटिंग, यादें, कामों का इतिहास और रूटीन निर्यात करें। API कुंजियाँ शामिल नहीं होंगी। पहले Master Jarvis बंद करें।</string>
+    <string name="backup_include_models">डाउनलोड किए गए मॉडल भी शामिल करें (बड़ा बैकअप)</string>
+    <string name="backup_export">बैकअप निर्यात करें</string>
+    <string name="backup_restore">बैकअप पुनर्स्थापित करें</string>
+    <string name="backup_turn_off_first">बैकअप या पुनर्स्थापना से पहले Master Jarvis बंद करें।</string>
+    <string name="backup_export_done">बैकअप बनाया गया: %1$d फ़ाइलें, लगभग %2$d MB।</string>
+    <string name="backup_restore_done">बैकअप पुनर्स्थापित: %1$d फ़ाइलें। Master Jarvis बंद रहेगा।</string>
+    <string name="backup_failed">बैकअप विफल: %1$s</string>
 </resources>

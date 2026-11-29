@@ -11,6 +11,9 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
+import android.net.Uri
+import androidx.activity.result.contract.ActivityResultContracts
+import com.jarvis.assistant.backup.JarvisBackup
 import androidx.core.widget.doAfterTextChanged
 import com.jarvis.assistant.ai.Endpoints
 import androidx.fragment.app.Fragment
@@ -30,6 +33,13 @@ class SettingsFragment : Fragment() {
     private val refreshers = mutableListOf<() -> Unit>()
     private var preview: Speaker? = null
     private val onDownload: () -> Unit = { refreshers.forEach { it() } }
+
+    private val exportBackupLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri != null) exportBackup(uri)
+    }
+    private val importBackupLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importBackup(uri)
+    }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
         _ui = FragmentSettingsBinding.inflate(inflater, container, false)
@@ -97,6 +107,15 @@ class SettingsFragment : Fragment() {
         ui.screenshotSwitch.isChecked = settings.allowScreenshots
         ui.screenshotSwitch.setOnCheckedChangeListener { _, v -> settings.allowScreenshots = v }
 
+        ui.exportBackup.setOnClickListener {
+            if (settings.switchedOn) Toast.makeText(requireContext(), getString(R.string.backup_turn_off_first), Toast.LENGTH_LONG).show()
+            else exportBackupLauncher.launch("Jarvis-backup.zip")
+        }
+        ui.importBackup.setOnClickListener {
+            if (settings.switchedOn) Toast.makeText(requireContext(), getString(R.string.backup_turn_off_first), Toast.LENGTH_LONG).show()
+            else importBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
+        }
+
         ui.rerunSetup.setOnClickListener {
             startActivity(Intent(requireContext(), OnboardingActivity::class.java))
         }
@@ -105,6 +124,43 @@ class SettingsFragment : Fragment() {
             refreshers += AssistantSection.attach(requireContext(), settings, ui.scroll.getChildAt(0) as ViewGroup)
         }.onFailure { android.util.Log.e("Settings", "could not add the Assistant section", it) }
         return ui.root
+    }
+
+    private fun exportBackup(uri: Uri) {
+        val app = requireContext().applicationContext
+        val includeModels = ui.backupModelsSwitch.isChecked
+        val host = activity
+        Thread({
+            val result = runCatching {
+                val output = app.contentResolver.openOutputStream(uri) ?: error("Could not open the backup destination.")
+                output.use { JarvisBackup(app).export(it, includeModels) }
+            }
+            host?.runOnUiThread {
+                val message = result.fold(
+                    { getString(R.string.backup_export_done, it.files, it.bytes / 1_000_000) },
+                    { getString(R.string.backup_failed, it.message ?: "Unknown error") },
+                )
+                Toast.makeText(app, message, Toast.LENGTH_LONG).show()
+            }
+        }, "jarvis-backup-export").apply { isDaemon = true; start() }
+    }
+
+    private fun importBackup(uri: Uri) {
+        val app = requireContext().applicationContext
+        val host = activity
+        Thread({
+            val result = runCatching {
+                val input = app.contentResolver.openInputStream(uri) ?: error("Could not open the backup file.")
+                input.use { JarvisBackup(app).restore(it) }
+            }
+            host?.runOnUiThread {
+                val message = result.fold(
+                    { getString(R.string.backup_restore_done, it.files) },
+                    { getString(R.string.backup_failed, it.message ?: "Unknown error") },
+                )
+                Toast.makeText(app, message, Toast.LENGTH_LONG).show()
+            }
+        }, "jarvis-backup-restore").apply { isDaemon = true; start() }
     }
 
     private fun editWakePhrase() {

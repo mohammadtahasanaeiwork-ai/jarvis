@@ -245,4 +245,13 @@
     <string name="wake_standby">Wake Standby · detect wake word while Voice is off</string>
     <string name="all_channels_off">Jarvis is on, but all interaction channels are off.</string>
     <string name="chat_disabled">Chat is turned off. Enable it to send text messages.</string>
+    <string name="section_backup">Backup and restore</string>
+    <string name="backup_description">Export your Jarvis settings, memories, task history and routines. API keys are never included. Turn Master Jarvis off first.</string>
+    <string name="backup_include_models">Include downloaded models (large backup)</string>
+    <string name="backup_export">Export backup</string>
+    <string name="backup_restore">Restore backup</string>
+    <string name="backup_turn_off_first">Turn Master Jarvis off before backup or restore.</string>
+    <string name="backup_export_done">Backup created: %1$d files, about %2$d MB.</string>
+    <string name="backup_restore_done">Backup restored: %1$d files. Master Jarvis remains off.</string>
+    <string name="backup_failed">Backup failed: %1$s</string>
 </resources>
