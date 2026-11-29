@@ -85,6 +85,7 @@ data class ProviderConfig(
 
 class Settings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+    private val credentialVault by lazy { CredentialVault(context.applicationContext) }
 
     var maxSteps: Int
         get() = prefs.getInt("max_steps", 40)
