@@ -250,6 +250,8 @@
     <string name="backup_include_models">डाउनलोड किए गए मॉडल भी शामिल करें (बड़ा बैकअप)</string>
     <string name="backup_export">बैकअप निर्यात करें</string>
     <string name="backup_restore">बैकअप पुनर्स्थापित करें</string>
+    <string name="backup_confirm_title">क्या यह बैकअप पुनर्स्थापित करें?</string>
+    <string name="backup_confirm_message">पुनर्स्थापना से Jarvis का वर्तमान मेमोरी डेटाबेस, सेटिंग और रूटीन बदलेंगे। मेल खाने वाली प्रोफ़ाइल की मौजूदा API कुंजियाँ रखी जाएँगी। Master Jarvis बंद रहेगा।</string>
     <string name="backup_turn_off_first">बैकअप या पुनर्स्थापना से पहले Master Jarvis बंद करें।</string>
     <string name="backup_export_done">बैकअप बनाया गया: %1$d फ़ाइलें, लगभग %2$d MB।</string>
     <string name="backup_restore_done">बैकअप पुनर्स्थापित: %1$d फ़ाइलें। Master Jarvis बंद रहेगा।</string>

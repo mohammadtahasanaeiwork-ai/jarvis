@@ -250,6 +250,8 @@
     <string name="backup_include_models">Include downloaded models (large backup)</string>
     <string name="backup_export">Export backup</string>
     <string name="backup_restore">Restore backup</string>
+    <string name="backup_confirm_title">Restore this backup?</string>
+    <string name="backup_confirm_message">Restoring replaces the current Jarvis memory database, settings and routines. Existing API credentials are kept when their profile still matches. Master Jarvis will remain off.</string>
     <string name="backup_turn_off_first">Turn Master Jarvis off before backup or restore.</string>
     <string name="backup_export_done">Backup created: %1$d files, about %2$d MB.</string>
     <string name="backup_restore_done">Backup restored: %1$d files. Master Jarvis remains off.</string>

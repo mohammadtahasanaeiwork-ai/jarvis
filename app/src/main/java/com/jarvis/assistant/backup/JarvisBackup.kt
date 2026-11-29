@@ -3,6 +3,7 @@ package com.jarvis.assistant.backup
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import com.jarvis.assistant.memory.MemoryStore
+import com.jarvis.assistant.service.JarvisService
 import com.jarvis.assistant.routines.Routine
 import com.jarvis.assistant.routines.RoutineStore
 import org.json.JSONArray
@@ -135,8 +136,8 @@ class JarvisBackup(private val context: Context) {
             MODEL_DIRS.forEach { name -> restoreModelDirectory(File(stage, name), name) }
             if (memoryFile.isFile) installDatabase(memoryFile)
             applySettings(restoredSettings)
-            context.getSharedPreferences(ROUTINES_PREFS, Context.MODE_PRIVATE).edit()
-                .putString("items", restoredRoutines.toString()).commit()
+            check(context.getSharedPreferences(ROUTINES_PREFS, Context.MODE_PRIVATE).edit()
+                .putString("items", restoredRoutines.toString()).commit()) { "Could not restore routines." }
             return Report(extracted.size + 1, totalBytes, manifest.optBoolean("includeModels", false))
         } finally {
             stage.deleteRecursively()
@@ -271,11 +272,17 @@ class JarvisBackup(private val context: Context) {
             target.parentFile?.mkdirs()
             val staged = File(target.parentFile, target.name + ".restore")
             file.copyTo(staged, overwrite = true)
-            if (target.exists() && !target.delete()) {
+            val previous = File(target.parentFile, target.name + ".previous")
+            if (previous.exists()) previous.delete()
+            if (target.exists() && !target.renameTo(previous)) {
                 staged.delete()
-                throw IllegalStateException("Could not replace model file $relative.")
+                throw IllegalStateException("Could not preserve model file $relative.")
             }
-            if (!staged.renameTo(target)) throw IllegalStateException("Could not install model file $relative.")
+            if (!staged.renameTo(target)) {
+                previous.takeIf { it.exists() }?.renameTo(target)
+                throw IllegalStateException("Could not install model file $relative.")
+            }
+            previous.delete()
         }
     }
 
@@ -289,7 +296,7 @@ class JarvisBackup(private val context: Context) {
     private fun isSecretPreference(key: String): Boolean =
         key == "runtime_key" || key == "key" || key.endsWith("_key") || key.contains(".key")
 
-    private fun isMasterOn() = context.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE).getBoolean("switched_on", false)
+    private fun isMasterOn() = context.getSharedPreferences(SETTINGS_PREFS, Context.MODE_PRIVATE).getBoolean("switched_on", false) || JarvisService.running
 
     private fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")

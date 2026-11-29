@@ -108,11 +108,11 @@ class SettingsFragment : Fragment() {
         ui.screenshotSwitch.setOnCheckedChangeListener { _, v -> settings.allowScreenshots = v }
 
         ui.exportBackup.setOnClickListener {
-            if (settings.switchedOn) Toast.makeText(requireContext(), getString(R.string.backup_turn_off_first), Toast.LENGTH_LONG).show()
+            if (settings.switchedOn || JarvisService.running) Toast.makeText(requireContext(), getString(R.string.backup_turn_off_first), Toast.LENGTH_LONG).show()
             else exportBackupLauncher.launch("Jarvis-backup.zip")
         }
         ui.importBackup.setOnClickListener {
-            if (settings.switchedOn) Toast.makeText(requireContext(), getString(R.string.backup_turn_off_first), Toast.LENGTH_LONG).show()
+            if (settings.switchedOn || JarvisService.running) Toast.makeText(requireContext(), getString(R.string.backup_turn_off_first), Toast.LENGTH_LONG).show()
             else importBackupLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
         }
 
@@ -137,8 +137,8 @@ class SettingsFragment : Fragment() {
             }
             host?.runOnUiThread {
                 val message = result.fold(
-                    { getString(R.string.backup_export_done, it.files, it.bytes / 1_000_000) },
-                    { getString(R.string.backup_failed, it.message ?: "Unknown error") },
+                    { app.getString(R.string.backup_export_done, it.files, it.bytes / 1_000_000) },
+                    { app.getString(R.string.backup_failed, it.message ?: "Unknown error") },
                 )
                 Toast.makeText(app, message, Toast.LENGTH_LONG).show()
             }
@@ -146,6 +146,15 @@ class SettingsFragment : Fragment() {
     }
 
     private fun importBackup(uri: Uri) {
+        AlertDialog.Builder(requireContext())
+            .setTitle(R.string.backup_confirm_title)
+            .setMessage(R.string.backup_confirm_message)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.backup_restore) { _, _ -> restoreBackupNow(uri) }
+            .show()
+    }
+
+    private fun restoreBackupNow(uri: Uri) {
         val app = requireContext().applicationContext
         val host = activity
         Thread({
@@ -155,8 +164,8 @@ class SettingsFragment : Fragment() {
             }
             host?.runOnUiThread {
                 val message = result.fold(
-                    { getString(R.string.backup_restore_done, it.files) },
-                    { getString(R.string.backup_failed, it.message ?: "Unknown error") },
+                    { app.getString(R.string.backup_restore_done, it.files) },
+                    { app.getString(R.string.backup_failed, it.message ?: "Unknown error") },
                 )
                 Toast.makeText(app, message, Toast.LENGTH_LONG).show()
             }
