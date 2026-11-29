@@ -65,6 +65,8 @@ android {
     testOptions {
         unitTests.isIncludeAndroidResources = true
         unitTests.all {
+            it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+            it.systemProperty("robolectric.dependency.repo.id", "mavenCentral")
             it.maxHeapSize = "3g"
             if (project.hasProperty("real")) {
                 // ./gradlew testDebugUnitTest -Preal : run the app's voice code on the real sherpa-onnx

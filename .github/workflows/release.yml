@@ -13,6 +13,7 @@ env:
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - name: Require release signing
         env:
@@ -34,6 +35,14 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Cache Robolectric runtime jars
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-sdk-${{ runner.os }}-${{ hashFiles('app/build.gradle.kts') }}
+          restore-keys: |
+            robolectric-sdk-${{ runner.os }}-
+
       - name: Restore on-device model runtimes
         id: llama-cache
         uses: actions/cache/restore@v4
@@ -44,7 +53,6 @@ jobs:
       - name: Build on-device model runtimes
         id: llama-build
         if: steps.llama-cache.outputs.cache-hit != 'true'
-        continue-on-error: true
         run: bash scripts/build-llama-android.sh
 
       - name: Cache completed native builds
@@ -54,8 +62,8 @@ jobs:
           path: app/src/main/jniLibs/*/libllama_server.so
           key: ${{ steps.llama-cache.outputs.cache-primary-key }}
 
-      - name: Run tests
-        run: ./gradlew testDebugUnitTest
+      - name: Run tests and lint
+        run: ./gradlew testDebugUnitTest lintDebug
 
       - name: Build signed release APK
         env:
@@ -71,6 +79,7 @@ jobs:
             cp "app/build/outputs/apk/release/app-${abi}-release.apk" "Jarvis-${GITHUB_REF_NAME}-${abi}.apk"
           done
           cp app/build/outputs/apk/release/app-universal-release.apk "Jarvis-${GITHUB_REF_NAME}.apk"
+          sha256sum Jarvis-"${GITHUB_REF_NAME}"*.apk > SHA256SUMS
 
       - name: Verify every public APK
         env:

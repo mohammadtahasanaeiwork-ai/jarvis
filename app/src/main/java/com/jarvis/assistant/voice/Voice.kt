@@ -46,7 +46,7 @@ class Speaker(context: Context) {
         val config = cloudConfig()
         configurationError = null
         if (settings.aiMode == AiMode.OFFLINE) {
-            if (settings.speechLanguage == "fa") speakLocally(text, onDone)
+            if (settings.speechLanguage != "en") speakLocally(text, onDone)
             else if (kokoroReady) Kokoro.speak(app, text, settings.kokoroSpeaker, settings.voiceSpeed, onDone)
             else android.os.Handler(android.os.Looper.getMainLooper()).post(onDone)
         } else if (config != null && Endpoints.secure(config.baseUrl)) {
@@ -60,10 +60,10 @@ class Speaker(context: Context) {
     }
 
     private fun speakLocally(text: String, onDone: () -> Unit) {
-        if (settings.speechLanguage == "fa") {
+        if (settings.speechLanguage != "en") {
             usedSystem = true
             measurable = false
-            system.speak(text, "fa-IR", onDone)
+            system.speak(text, if (settings.speechLanguage == "fa") "fa-IR" else "hi-IN", onDone)
             return
         }
         if (settings.aiMode == AiMode.OFFLINE) { speak(text, onDone); return }
@@ -74,7 +74,7 @@ class Speaker(context: Context) {
         } else {
             usedSystem = true
             measurable = false
-            system.speak(text, onDone)
+            system.speak(text, "en-US", onDone)
         }
     }
 
