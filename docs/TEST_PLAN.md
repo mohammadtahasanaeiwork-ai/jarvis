@@ -39,5 +39,6 @@ Record commit SHA, build variant, device/Android/ABI, exact test case, pass/fail
 - Commit `3572563507bc2c37fd65953d1bf34f1422a66e38`: Debug APK built; 253 unit tests passed; Lint passed.
 - Commit `debb3af66e0cd8066529d40f766f2153141f0e4f`: Debug APK built; 253 unit tests passed; Lint passed; backup/restore implementation compiled.
 - Commit `1c6c0f04d3b6bc8c65cf6efb5c743af9b7de3761`: Debug APK built; 254 unit tests passed (0 failures, 0 errors, 0 skipped); Lint passed. The added backup round-trip test passed.
+- Commit `4e7d27caf8ea483b988669128c959a88102de49f`: Debug APK built; 256 unit tests passed (0 failures, 0 errors, 0 skipped); Lint passed. Added tests verify credential encryption at rest in the test environment and plaintext-profile migration.
 - Native llama runtime build was skipped because its CI cache was restored; the APK ABI checker confirmed required runtime libraries in the packaged APK.
 - No physical-device test has been performed by CI.

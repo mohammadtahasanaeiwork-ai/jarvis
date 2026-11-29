@@ -56,7 +56,8 @@ Partially complete:
 - CI requires native runtime artifacts and publishes checksums.
 - Release workflow checks signing secrets and expected certificate SHA-256.
 - Release signing secrets are not inspectable from repository source and are not confirmed configured.
-- Provider API credentials are still stored in app preferences; Android Keystore encryption must be implemented before public release.
+- Provider, cloud TTS and local runtime credentials are encrypted at rest with AES-256-GCM using Android Keystore; plaintext preference values migrate on read.
+- Physical-device Keystore validation and release signer configuration remain open.
 - Branch protection is currently disabled.
 
 ## Stage 9 — Validation and clean installation
