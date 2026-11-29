@@ -9,15 +9,24 @@ Completed. Fork/upstream, source structure, Gradle, Manifest, service lifecycle,
 Completed. The independent `persian-support` branch and architecture, voice, wake, channel modes, AI routing, security/signing, roadmap and test-plan documents exist.
 
 ## Stage 3 — Baseline and engineering safeguards
-Partially complete. CI runs on `persian-support`; Debug APK and ABI checks work; workflow-ignore behavior was corrected. Release signing configuration exists but actual secrets and certificate fingerprint are not verifiable from source. Branch protection is currently disabled. Native llama runtime artifacts were present in the cached build for all three ABIs, but CI still needs to fail closed on a cache miss/build failure.
+Implemented for CI:
+- CI runs on `persian-support`.
+- Debug APK build, ABI inspection, Unit Tests and Lint are required.
+- Native llama runtime build is fail-closed; the APK check requires `libllama_server.so`, sherpa-onnx and ONNX Runtime for each packaged ABI.
+- Robolectric runtime artifacts are cached and use the canonical Maven Central host.
+- Workflow files are no longer accidentally ignored by `.gitignore`.
+- CI artifacts have bounded retention and release artifacts include SHA-256 checksums.
+
+Remaining: actual GitHub release secrets and signer fingerprint cannot be verified from source; branch protection is currently disabled.
 
 ## Stage 4 — Core state and channel separation
-Initial implementation committed:
+Initial implementation:
 - Deterministic `JarvisModes` policy.
 - Persisted Master, Chat, Voice and Wake Standby settings.
 - Independent Home screen controls.
 - Chat-only operation without microphone permission.
-- Voice OFF stops capture and speech output without stopping Chat/AI.
+- Voice OFF stops microphone capture, speech recognition and spoken output without stopping Chat/shared AI.
+- Chat OFF disables typed interaction while Voice remains available.
 - Wake Standby can operate independently and does not silently enable Voice.
 - Six pure state-policy tests.
 
@@ -30,13 +39,28 @@ Persian language selection is implemented. Input routes through Android's `fa-IR
 Software wake-word detection exists through AudioRecord/sherpa-onnx. Hardware SoundTrigger/DSP support on Poco X5 Pro remains unverified. Measure battery, CPU, RAM, false wakes and screen-off behavior before claiming low-power hardware standby.
 
 ## Stage 7 — Storage, models and backup/restore
-Not implemented yet. Define a versioned archive schema; include app-owned settings, memories and optionally downloaded models; exclude API keys and release credentials by default; validate paths, sizes, checksums and atomic restore behavior.
+Version 1 is implemented:
+- ZIP archive with manifest and SHA-256 per entry.
+- App settings, routines, memory database, task history and optional downloaded models.
+- Includes GGUF model files and voice/wake/ASR model directories when selected.
+- API keys and runtime tokens are excluded; matching existing provider credentials are preserved during same-device restore.
+- Restore rejects unsupported versions, wrong package IDs, duplicate/unsafe paths, oversized archives, corrupt hashes and invalid memory databases.
+- Master Jarvis remains OFF after restore.
+- Export/restore requires Master OFF and uses Android's document picker.
+- One Robolectric round-trip test verifies credential exclusion and settings/credential preservation.
+
+Remaining: physical-device export/import, very large model archives, interrupted I/O, insufficient storage and cross-install restore testing.
 
 ## Stage 8 — Security and release pipeline
-Partially complete. Release workflow checks signing secrets and expected certificate SHA-256, but secret values are not inspectable through repository source. Native runtime build must be mandatory for release. Add checksums and verify every public APK.
+Partially complete:
+- CI requires native runtime artifacts and publishes checksums.
+- Release workflow checks signing secrets and expected certificate SHA-256.
+- Release signing secrets are not inspectable from repository source and are not confirmed configured.
+- Provider API credentials are still stored in app preferences; Android Keystore encryption must be implemented before public release.
+- Branch protection is currently disabled.
 
 ## Stage 9 — Validation and clean installation
 Not complete. Unit tests and CI are not substitutes for installation on Poco X5 Pro / Android 14. Physical tests must cover Persian speech, audio quality, background restrictions, wake battery, memory pressure and backup/restore.
 
 ## Change control
-Never commit development work directly to master. Do not delete files without explicit approval. Keep changes reviewable and reversible. Record commit IDs, changed files, exact test results and untested items. CI success is not proof of physical-device behavior.
+Never commit development work directly to master. Do not delete files without explicit approval. Keep changes reviewable and reversible. Record commit IDs, build variants, exact test results and untested items. CI success is not proof of physical-device behavior.

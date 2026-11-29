@@ -1,9 +1,9 @@
 # Security, Storage and Release Signing
 
-Status: Proposed security baseline; release key configuration remains unverified.
+Status: Release pipeline hardened; signing secrets and on-device credential protection still require completion.
 
 ## Clean-install decision
-The new build is a clean-start application. Data, settings, API keys and downloaded models from the previously installed build are not required to migrate. The old APK may use a different signing key; the new release identity is established independently. The new app must provide versioned backup/restore for data created by the new application.
+The new build is a clean-start application. Data, settings, API keys and downloaded models from the previously installed build are not required to migrate. The old APK may use a different signing key; the new release identity is established independently. The new app provides versioned backup/restore for data created by the new application.
 
 ## Release signing
 - Generate a dedicated release keystore outside the repository.
@@ -18,10 +18,10 @@ The new build is a clean-start application. Data, settings, API keys and downloa
 Current workflow references `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` and `RELEASE_SIGNER_SHA256`. Actual configured values cannot be verified from repository source. Branch protection is currently disabled.
 
 ## API credentials
-Provider credentials currently live in app preferences. Before a public release, encrypt credentials at rest with Android Keystore, redact them from diagnostics and exclude them from backups by default. Do not store secrets in source, resources, BuildConfig, logs, crash reports or exported backups.
+Provider credentials are currently stored in app preferences. They are excluded from Jarvis backups; matching existing credentials are preserved during same-device restore. Android Keystore encryption at rest remains required before public release. Redact credentials from diagnostics and crash reports. Do not store secrets in source, resources, BuildConfig, logs or exported backups.
 
-## Models and backups
-Keep private data app-private unless explicitly exported. Validate model metadata, expected size and cryptographic digest. Use atomic writes and recoverable download state. Version the backup format and document its scope. Exclude credentials by default. Restore must reject path traversal, oversized entries and malformed content, and must be transactional or leave a recoverable pre-restore snapshot.
+## Backup format
+Version 1 uses a ZIP archive with a manifest, schema version, app package ID and SHA-256 digest for each entry. It can contain app settings, routines, the SQLite memory/task database and optional model directories (`models`, `kokoro`, `kws`, `asr`). Provider API keys and runtime tokens are omitted. Restore validates paths, package ID, schema, entry count, total size, checksums and database integrity before applying data. Master Jarvis remains OFF after restore.
 
 ## Permissions and privacy
 Request microphone/accessibility permissions only when needed and explain why. Wake Standby is opt-in and visibly represented. Never upload standby audio. Avoid broad storage permissions; use Android document picker for user exports. Accessibility actions remain limited to user-authorized workflows.
