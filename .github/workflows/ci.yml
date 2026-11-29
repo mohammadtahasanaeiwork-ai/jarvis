@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, persian-support]
   pull_request:
   workflow_dispatch:
 
