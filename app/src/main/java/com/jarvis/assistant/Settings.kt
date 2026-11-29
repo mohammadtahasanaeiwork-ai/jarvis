@@ -2,6 +2,7 @@ package com.jarvis.assistant
 
 import android.content.Context
 import com.jarvis.assistant.ai.AiMode
+import com.jarvis.assistant.security.CredentialVault
 import com.jarvis.assistant.ai.Endpoints
 import okhttp3.OkHttpClient
 import org.json.JSONArray
@@ -157,7 +158,11 @@ class Settings(context: Context) {
     fun profiles(): List<ModelProfile> {
         migrateLegacyProvider()
         val arr = JSONArray(prefs.getString("profiles", "[]"))
-        return (0 until arr.length()).map { ModelProfile.fromJson(arr.getJSONObject(it)) }
+        val stored = (0 until arr.length()).map { ModelProfile.fromJson(arr.getJSONObject(it)) }
+        val needsMigration = stored.any { it.apiKey.isNotBlank() && !credentialVault.isEncrypted(it.apiKey) }
+        val decoded = stored.map { it.copy(apiKey = credentialVault.decrypt(it.apiKey)) }
+        if (needsMigration) writeProfiles(decoded)
+        return decoded
     }
 
     var primaryId: String?
@@ -186,8 +191,26 @@ class Settings(context: Context) {
         if (prefs.getString("primary", null) == id) primaryId = profiles().firstOrNull()?.id
     }
 
-    private fun writeProfiles(list: List<ModelProfile>) =
-        prefs.edit().putString("profiles", JSONArray(list.map { it.toJson() }).toString()).apply()
+    private fun writeProfiles(list: List<ModelProfile>) {
+        val array = JSONArray()
+        list.forEach { profile ->
+            val json = profile.toJson()
+            json.put("key", credentialVault.encrypt(profile.apiKey))
+            array.put(json)
+        }
+        prefs.edit().putString("profiles", array.toString()).apply()
+    }
+
+    /** Reads a credential and transparently migrates older plaintext preference values. */
+    private fun readSecret(key: String): String {
+        val stored = prefs.getString(key, "").orEmpty()
+        if (stored.isBlank()) return ""
+        val value = credentialVault.decrypt(stored)
+        if (!credentialVault.isEncrypted(stored)) {
+            prefs.edit().putString(key, credentialVault.encrypt(value)).apply()
+        }
+        return value
+    }
 
     /** Earlier versions stored one setting per provider; turn any that were filled in into profiles. */
     private fun migrateLegacyProvider() {
@@ -233,7 +256,7 @@ class Settings(context: Context) {
         val preset = CLOUD_VOICES.first { it.id == id }
         return CloudVoiceConfig(
             id = id,
-            apiKey = prefs.getString("tts_${id}_key", "")!!.ifEmpty { if (id == "openai") openAiKeyFromModels() else "" },
+            apiKey = readSecret("tts_${id}_key").ifEmpty { if (id == "openai") openAiKeyFromModels() else "" },
             model = prefs.getString("tts_${id}_model", "")!!.ifEmpty { preset.defaultModel },
             voice = prefs.getString("tts_${id}_voice", null) ?: preset.defaultVoice,
             baseUrl = if (preset.editableUrl) prefs.getString("tts_${id}_url", "")!!.ifEmpty { preset.defaultBaseUrl } else preset.defaultBaseUrl,
@@ -242,7 +265,7 @@ class Settings(context: Context) {
 
     fun saveCloudVoice(c: CloudVoiceConfig) {
         prefs.edit()
-            .putString("tts_${c.id}_key", c.apiKey.trim())
+            .putString("tts_${c.id}_key", credentialVault.encrypt(c.apiKey.trim()))
             .putString("tts_${c.id}_model", c.model.trim())
             .putString("tts_${c.id}_voice", c.voice.trim())
             .putString("tts_${c.id}_url", c.baseUrl.trim().trimEnd('/'))
@@ -323,8 +346,8 @@ class Settings(context: Context) {
 
     /** Random key the app uses to talk to its own model server; no other app knows it. */
     var runtimeApiKey: String
-        get() = prefs.getString("runtime_key", "") ?: ""
-        set(v) = prefs.edit().putString("runtime_key", v).apply()
+        get() = readSecret("runtime_key")
+        set(v) = prefs.edit().putString("runtime_key", credentialVault.encrypt(v)).apply()
 
     /** Minutes without a request before the model is unloaded to free about 1 GB of memory. 0 = keep it loaded. */
     var runtimeKeepWarmMinutes: Int
