@@ -264,3 +264,29 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - Release workflow now checks out the selected release tag for both tag-push and manual-dispatch events. Once the signing secret is corrected, create a new tag (for example `v0.1.1`) on the current `persian-support` source; do not reuse old `v0.1.0` as though it contains these fixes.
 - Migration safety: before uninstalling any older Debug build with a different signature, export a Jarvis ZIP backup with the **Include models** switch enabled and verify the archive. It can preserve the local Qwen model and model directories within the 2 GB backup limit. API/provider credentials are intentionally excluded and must be re-entered after restore.
 - **Next action:** user verifies the original JKS SHA-256 and privately replaces `KEYSTORE_BASE64`; then create the new release tag, verify signed ARM64/ARMv7/Universal APKs, and proceed with backup-first installation and on-device Persian QA.
+
+
+## 14. Verified continuation update — 2026-12-01 (CI runs #48 and #49, current APK artifact)
+
+- Live canonical branch verified: `persian-support` at `0c2c476996f14179aa1c2e346e707e2ef7812659`. No application-source commits were made during this continuation.
+- CI run #48: [46525668466](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46525668466), push event, exact head SHA above, conclusion **success**. Debug APK build and ABI validation succeeded; unit tests and Android Lint succeeded; APK, reports and screenshots were uploaded.
+- CI run #49: [46526369492](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46526369492), manual `workflow_dispatch` event, same exact head SHA, conclusion **success**. This was a second verification build of the same source, not a new code change. APK, reports and screenshots were uploaded.
+- Exact run #48 test report was downloaded and parsed: **260 tests, 0 failures, 0 errors, 0 skipped** (65.857 seconds total reported test time).
+- Exact run #48 Android Lint report: **0 errors, 29 warnings**.
+- Exact run #48 Debug APK artifact: `jarvis-debug-apk`, artifact ID `15428448145`, archive size 167,642,863 bytes. Extracted APKs and SHA-256:
+  - ARM64: 34,000,948 bytes; `1b137a1b579810db4476d4a32cd4b0e45f25dc871dd7ac1ef743e0b86541f865`
+  - ARMv7: 31,946,278 bytes; `941443354fab1e531089d53d3ab8a6e9dd7e551a7f495b5e3b27d7aa5c2f57c3`
+  - x86_64: 36,373,505 bytes; `9dde9bc96d1a8b87403ad03a97ba1c5dad9861229c91559e3ca7149bdd0e4917`
+  - Universal: 70,998,659 bytes; `bd9dd86b6ef72a153b672b55acae0fc3bc0012a8584f3ab48d10dd86825e2388`
+- APK ZIP inspection confirmed native libraries are packaged for ARM64, ARMv7 and x86_64, including `libllama_server.so` and sherpa-onnx libraries. This verifies packaging only, not runtime execution on the phone.
+- Run #48 native llama runtime build step was skipped because cached native outputs were restored; no fresh native rebuild was performed in this run.
+- Run #49 artifacts: `jarvis-debug-apk` ID `15429342626`, `test-and-lint-reports` ID `15429352815`, `screenshots` ID `15429218193`. Run #49 passed, but its report archive has not yet been downloaded and parsed separately.
+- Source review at the exact head confirms:
+  - package/application ID: `com.jarvis.assistant`;
+  - versionCode `1`, versionName `0.1.0`;
+  - minSdk 26, targetSdk 35;
+  - Persian is the tested default speech-language preference, with English and Hindi still selectable;
+  - Persian recognition requests Android `fa-IR` recognition, and Persian output requests Android `fa-IR` TTS. Missing system Persian TTS falls back to the device default voice and records an error. Bundled offline ASR model remains English-only; offline Persian ASR/TTS is **not verified**.
+- Release remains blocked: the last recorded release workflow signing mismatch is unchanged (CI used certificate SHA-256 `EA7A4697788A775F777A441D357337276E34D49B173A1B477A9603D664D0551F`, while the intended permanent signer is `1DBD3CC1113C79EA9D451F7356D472CA48E5C36C63E965783B8D687DF527C0DD`). Release `v0.1.0` still has no APK assets. Do not change the expected signer fingerprint to match the unintended key.
+- No physical-device install or Poco X5 Pro functional test was possible in this session. Accessibility actions, background microphone, Persian ASR/TTS quality, local Qwen inference, backup/restore and update-signature migration remain unverified on device.
+- **Next action:** (1) user privately verifies that the original local `jarvis-release.jks` alias `jarvis-release` has the intended `1DBD...` fingerprint and updates only the GitHub Actions `KEYSTORE_BASE64` secret if needed; (2) user installs the exact-head ARM64 Debug APK or performs backup-first migration if replacing a differently signed build; (3) continue source and on-device Persian QA, then prepare a new signed release tag (not old `v0.1.0`).
