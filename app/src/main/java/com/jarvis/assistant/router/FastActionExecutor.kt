@@ -39,7 +39,6 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.TimeZone
 import kotlin.math.roundToInt
 import android.provider.Settings as AndroidSettings
 
@@ -498,7 +497,7 @@ class FastActionExecutor(
         QueryKind.DATE -> {
             val now = Date()
             if (settings.speechLanguage == "fa") {
-                val calendar = PersianCalendar(TimeZone.getDefault(), ULocale.forLocale(Locale.forLanguageTag("fa-IR"))).apply { time = now }
+                val calendar = PersianCalendar(android.icu.util.TimeZone.getDefault(), ULocale.forLocale(Locale.forLanguageTag("fa-IR"))).apply { time = now }
                 val date = "%04d/%02d/%02d".format(
                     Locale.ROOT,
                     calendar.get(android.icu.util.Calendar.YEAR),
