@@ -3,12 +3,20 @@ name: Release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing release tag to build and publish
+        required: true
+        default: v0.1.0
+        type: string
 
 permissions:
   contents: write
 
 env:
   LLAMA_CPP_REF: b12099
+  RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
 
 jobs:
   release:
@@ -76,24 +84,28 @@ jobs:
           JARVIS_KEYSTORE="$RUNNER_TEMP/release.jks" ./gradlew assembleRelease
           python3 scripts/check-apk-abis.py release
           for abi in arm64-v8a armeabi-v7a x86_64; do
-            cp "app/build/outputs/apk/release/app-${abi}-release.apk" "Jarvis-${GITHUB_REF_NAME}-${abi}.apk"
+            cp "app/build/outputs/apk/release/app-${abi}-release.apk" "Jarvis-${RELEASE_TAG}-${abi}.apk"
           done
-          cp app/build/outputs/apk/release/app-universal-release.apk "Jarvis-${GITHUB_REF_NAME}.apk"
-          sha256sum Jarvis-"${GITHUB_REF_NAME}"*.apk > SHA256SUMS
+          cp app/build/outputs/apk/release/app-universal-release.apk "Jarvis-${RELEASE_TAG}.apk"
+          sha256sum Jarvis-"${RELEASE_TAG}"*.apk > SHA256SUMS
 
       - name: Verify every public APK
         env:
           SIGNER_SHA256: ${{ vars.RELEASE_SIGNER_SHA256 }}
         run: |
           build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
-          for apk in Jarvis-"${GITHUB_REF_NAME}"*.apk; do
+          for apk in Jarvis-"${RELEASE_TAG}"*.apk; do
             certificates="$("$build_tools/apksigner" verify --print-certs "$apk")"
             digest="$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$certificates")"
             [[ "${digest,,}" == "${SIGNER_SHA256,,}" ]]
             [[ "$(apkanalyzer manifest debuggable "$apk")" == false ]]
           done
 
-      - name: Publish release
+      - name: Publish release assets
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" Jarvis-"${GITHUB_REF_NAME}"*.apk SHA256SUMS --title "Jarvis $GITHUB_REF_NAME" --generate-notes
+        run: |
+          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --title "Jarvis $RELEASE_TAG" --generate-notes
+          fi
+          gh release upload "$RELEASE_TAG" Jarvis-"${RELEASE_TAG}"*.apk SHA256SUMS --clobber
