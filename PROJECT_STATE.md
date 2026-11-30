@@ -128,3 +128,26 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - Keep integrations provider-neutral where practical and preserve user approval for consequential actions.
 - Current captured examples: Tavily as a candidate web-intelligence/search provider; Simpson Associates' advertised AI-agent discovery workshop as a methodology reference (not an API or Jarvis plugin).
 - At session handoff, record new ideas or status changes in `FUTURE_IDEAS.md`, while keeping the engineering next action focused on the active release milestone.
+
+## 8. Verified continuation update — 2026-11-30 (supersedes older CI status above)
+
+- Canonical branch head verified via GitHub commit API: `persian-support` at `ad6cda5e2f7bc7b21e31a53999d9827ab69bf5fe`.
+- Change in this commit: added `app/src/main/res/values-fa/routines.xml` (46 lines) to translate routine-related Android resources into Persian while retaining resource identifiers and format placeholders.
+- Push CI run #24: [run 46470711457](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46470711457), conclusion **success**. Job `build` completed successfully.
+- Verified job steps: Debug APK build and ABI check succeeded; `testDebugUnitTest` and `lintDebug` succeeded; reports and APK artifacts uploaded.
+- Test report parsed from the exact run artifact: **256 tests, 0 failures, 0 errors, 0 skipped**.
+- Lint report: **0 errors, 29 warnings**.
+- Debug APK ABI validation reported:
+  - `app-arm64-v8a-debug.apk`: arm64-v8a
+  - `app-armeabi-v7a-debug.apk`: armeabi-v7a
+  - `app-x86_64-debug.apk`: x86_64
+  - `app-universal-debug.apk`: arm64-v8a, armeabi-v7a, x86_64
+- Exact-run artifact: `jarvis-debug-apk`, artifact ID `15402004164`, run ID `46470711457`. The artifact was downloaded and unpacked for inspection. SHA-256:
+  - arm64-v8a Debug: `73ed429b9b948d624e077eb2039a7de6d79e86f19c38a7d447753df1c48d53d4`
+  - armeabi-v7a Debug: `c3b99e649c009bf9b486a846305b421210dd62c68b9e505ef8d0c357ab6bf333`
+  - Universal Debug: `2b6f6bc8cf56194b50c99b051cb5513056f4ca471887c2e5293c3e8739ea3542`
+  - x86_64 Debug: `43034591066539ac9466655373864223bdab12aaf6ffd575a8787d0283336d12`
+- No release APK has been produced or published. The release workflow runs only on a `v*` tag and requires GitHub Actions secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`, plus repository variable `RELEASE_SIGNER_SHA256` (64 hex characters). Secret presence/value and signer identity have **not** been verified in this session.
+- No clean install or real-device Persian voice/ASR/TTS, accessibility, background, backup/restore, or update-signature test has been performed on the Poco X5 Pro. Do not describe this Debug artifact as the final release.
+- Workflow emitted deprecation warnings for `actions/setup-java@v4` and Node 20-based GitHub Actions; non-blocking for run #24, but should be scheduled for maintenance.
+- **Next action:** confirm that the required release signing secrets and `RELEASE_SIGNER_SHA256` repository variable are already configured (without sharing their values in chat). Then review the signing identity and release workflow, create a deliberate version tag only after confirmation, and validate the signed APKs. In parallel, install the ARM64 Debug APK on the Poco X5 Pro for functional QA.
