@@ -319,3 +319,12 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - Fixed `.github/workflows/release.yml` on `persian-support` in commit `e1c44c7c5442b635068f9a28bb6b0a0e239f02e6`. Digest extraction now matches the certificate SHA-256 line independent of signer prefix and normalizes separators/case.
 - The existing tag `v0.1.2` still points to the old workflow commit; do not simply rerun it because tag checkout would use the old parser. Required user action: create a fresh tag `v0.1.3` at commit `e1c44c7c5442b635068f9a28bb6b0a0e239f02e6` using GitHub CLI. Once triggered, continue checking the Release run through APK verification and publication.
 - No release APK has yet been published. Do not uninstall any existing app; backup-first migration and Poco X5 Pro runtime validation remain outstanding.
+
+
+## 17. Release v0.1.3 verification follow-up (2026-12-01)
+
+- Tag `v0.1.3` points to `e1c44c7c5442b635068f9a28bb6b0a0e239f02e6`; Release run `46533096639`.
+- Signing prerequisites passed; Debug unit tests and lint passed; signed Release APK assembly passed for arm64-v8a, armeabi-v7a, x86_64, and universal.
+- The APK signer SHA-256 verification progressed past the digest comparison, so the configured permanent signer matched. Release verification then failed because `apkanalyzer` was not on PATH (`command not found`); publication was skipped.
+- Workflow fix committed to `persian-support`: `3d8f3fd981e9643c5ac7e72ed5563be99f755383`. The non-debuggable check now uses the Android build-tools `aapt dump badging` executable already located by the workflow, instead of assuming `apkanalyzer` is on PATH.
+- The failed `v0.1.3` tag still references the prior workflow; create a fresh tag `v0.1.4` at commit `3d8f3fd981e9643c5ac7e72ed5563be99f755383` to run the corrected workflow. Do not uninstall any existing Jarvis installation. Device QA, backup-first migration, and Persian speech quality validation remain outstanding.
