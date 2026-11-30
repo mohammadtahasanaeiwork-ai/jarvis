@@ -479,7 +479,17 @@ class FastActionExecutor(
     // ---- Things Jarvis can answer itself ----
 
     private fun ask(kind: QueryKind): Result = when (kind) {
-        QueryKind.TIME -> Result(true, true, "It's ${SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date())}.")
+        QueryKind.TIME -> {
+            val now = Date()
+            val message = if (settings.speechLanguage == "fa") {
+                val time = SimpleDateFormat("HH:mm", Locale.ROOT).format(now)
+                val persianTime = time.map { digit -> if (digit in '0'..'9') '۰' + (digit - '0') else digit }.joinToString("")
+                "الان ساعت $persianTime است."
+            } else {
+                "It's ${SimpleDateFormat("h:mm a", Locale.getDefault()).format(now)}."
+            }
+            Result(true, true, message)
+        }
         QueryKind.DATE -> Result(true, true, "Today is ${SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())}.")
         QueryKind.BATTERY -> {
             val bm = app.getSystemService(BatteryManager::class.java)
