@@ -382,3 +382,25 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - Validation remains pending: no Android Gradle build or unit test execution was possible from this environment (the public Git clone attempt could not resolve github.com); the GitHub combined-status endpoint returned no status entries for the inspected head. Do not mark the new tests or build as passing until a real CI run is observed.
 - No APK build, install, or device-side test was performed. The TTS error handling and clock response require verification on the Poco X5 Pro, including a device with no Persian TTS voice and one with a Persian voice installed.
 - Next action: obtain exact-head CI evidence, resolve any compilation/test failures, then proceed to device-side ASR/TTS and local-model validation. Keep the existing installation and data intact.
+
+
+## 21. Persian date and TTS failure-path completion — 2026-12-01
+
+- Additional changes on the same canonical branch:
+  - `dd57c47`: normalize Persian date vocabulary (date, today, day and common spoken forms).
+  - `cb8d0cb`: route common Persian date questions to the system date command.
+  - `9cd2896`: add unit-test cases for three Persian date phrasings.
+  - `d71ff01`: use Android ICU `PersianCalendar` to produce the Solar Hijri date from the device clock when Persian is selected.
+  - `e00233c`: use Android ICU's timezone type for the Persian calendar.
+  - `f99326b`: remove a duplicate date pattern.
+  - `ac672c4`: report Android TTS initialization failure, not only missing language data.
+  - `3d40302`: surface either missing `fa-IR` data or Android TTS initialization failure in the app status/notification.
+- Static source checks:
+  - The Persian clock/date phrases normalize into dedicated fast-command paths; they do not depend on the LLM's knowledge of the current time.
+  - Persian time is read from the Android device clock and rendered with Persian digits.
+  - Persian date uses Android ICU's Persian calendar and the device timezone.
+  - The Persian chat prompt explicitly requests replies in the user's language.
+  - Default and Persian string-resource files each contain 277 unique resource names.
+- Test status: unit tests for the new Persian time/date routes are committed. **No build or tests have yet been observed passing**. The GitHub combined-status endpoint still returned no entries for the inspected head; the local checkout attempt was blocked by DNS/network access. Treat CI as pending/unverified.
+- Device status: no APK was installed or changed. Real Persian TTS voice availability, Android speech recognition, time/date spoken output, Qwen inference, continuous conversation, interruption, RAM/thermal and battery behaviour all still require the Poco X5 Pro.
+- Next action: obtain exact-head CI results and correct any build/test errors; only then proceed to the physical-phone checks. Do not remove the existing app or its data.
