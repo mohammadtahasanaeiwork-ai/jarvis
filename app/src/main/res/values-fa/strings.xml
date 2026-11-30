@@ -256,4 +256,26 @@
     <string name="backup_export_done">پشتیبان ساخته شد: %1$d فایل، حدود %2$d مگابایت.</string>
     <string name="backup_restore_done">پشتیبان بازیابی شد: %1$d فایل. Master Jarvis خاموش می‌ماند.</string>
     <string name="backup_failed">پشتیبان‌گیری ناموفق بود: %1$s</string>
+
+    <string name="local_model_title">مدل داخلی گوشی · Qwen 2.5 1.5B</string>
+    <string name="local_model_description">مدل بدون نیاز به کلید API ابری روی همین گوشی اجرا می‌شود. دانلود اولیه حدود ۱ گیگابایت حجم دارد و به فضای خالی نیاز دارد.</string>
+    <string name="local_model_enabled">استفاده از مدل محلی داخلی</string>
+    <string name="local_model_mobile_data">اجازه دانلود با اینترنت سیم‌کارت</string>
+    <string name="local_model_status_missing">مدل هنوز دانلود نشده است.</string>
+    <string name="local_model_status_disabled">مدل محلی داخلی غیرفعال است.</string>
+    <string name="local_model_status_no_binary">این نسخه APK موتور اجرای مدل را برای معماری پردازنده این گوشی ندارد.</string>
+    <string name="local_model_status_downloading">در حال دانلود مدل… %1$d٪</string>
+    <string name="local_model_status_downloading_unknown">آماده‌سازی دانلود مدل…</string>
+    <string name="local_model_status_ready">مدل دانلود و بررسی شده است. Jarvis هنگام نیاز آن را اجرا می‌کند.</string>
+    <string name="local_model_status_running">مدل محلی در حال اجراست.</string>
+    <string name="local_model_status_starting">در حال راه‌اندازی مدل محلی…</string>
+    <string name="local_model_status_failed">اجرای مدل محلی ناموفق بود.</string>
+    <string name="local_model_download">دانلود مدل</string>
+    <string name="local_model_resume">ادامه دانلود</string>
+    <string name="local_model_pause">توقف موقت دانلود</string>
+    <string name="local_model_delete">حذف مدل</string>
+    <string name="local_model_delete_title">مدل محلی حذف شود؟</string>
+    <string name="local_model_delete_message">فایل مدل حذف و فضای اشغال‌شده آزاد می‌شود. مدل داخلی Jarvis نیز غیرفعال خواهد شد.</string>
+    <string name="local_model_delete_failed">حذف فایل‌های مدل انجام نشد. پس از توقف دانلود دوباره تلاش کنید.</string>
+
 </resources>

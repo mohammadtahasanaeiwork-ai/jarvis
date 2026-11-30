@@ -256,4 +256,26 @@
     <string name="backup_export_done">Backup created: %1$d files, about %2$d MB.</string>
     <string name="backup_restore_done">Backup restored: %1$d files. Master Jarvis remains off.</string>
     <string name="backup_failed">Backup failed: %1$s</string>
+
+    <string name="local_model_title">On-device model · Qwen 2.5 1.5B</string>
+    <string name="local_model_description">Runs on this phone without a cloud API key. The first download is about 1 GB and needs free storage.</string>
+    <string name="local_model_enabled">Use the built-in local model</string>
+    <string name="local_model_mobile_data">Allow downloading over mobile data</string>
+    <string name="local_model_status_missing">Model not downloaded yet.</string>
+    <string name="local_model_status_disabled">The built-in local model is turned off.</string>
+    <string name="local_model_status_no_binary">This APK does not contain the on-device runtime for this CPU architecture.</string>
+    <string name="local_model_status_downloading">Downloading model… %1$d%%</string>
+    <string name="local_model_status_downloading_unknown">Preparing model download…</string>
+    <string name="local_model_status_ready">Model downloaded and verified. Jarvis will start it when needed.</string>
+    <string name="local_model_status_running">Local model is running.</string>
+    <string name="local_model_status_starting">Starting the local model…</string>
+    <string name="local_model_status_failed">The local model could not start.</string>
+    <string name="local_model_download">Download model</string>
+    <string name="local_model_resume">Resume download</string>
+    <string name="local_model_pause">Pause download</string>
+    <string name="local_model_delete">Delete model</string>
+    <string name="local_model_delete_title">Delete the local model?</string>
+    <string name="local_model_delete_message">This removes the downloaded model and frees its storage. The built-in model will also be turned off.</string>
+    <string name="local_model_delete_failed">Could not delete the model files. Try again after the download has stopped.</string>
+
 </resources>

@@ -13,6 +13,7 @@ import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Runs the on-device model server (llama-server) as a child process of the app and keeps it healthy: starts it on
@@ -59,10 +60,19 @@ class EmbeddedRuntime private constructor(context: Context) {
         private set
 
     @Volatile var onStatus: ((Status) -> Unit)? = null
+    private val statusListeners = CopyOnWriteArrayList<(Status) -> Unit>()
+
+    /** Observe runtime changes without replacing the service's primary status callback. */
+    fun addStatusListener(listener: (Status) -> Unit): () -> Unit {
+        statusListeners.add(listener)
+        listener(status)
+        return { statusListeners.remove(listener); Unit }
+    }
 
     private fun set(s: Status) {
         status = s
         onStatus?.invoke(s)
+        statusListeners.forEach { listener -> runCatching { listener(s) } }
     }
 
     // ---- what is installed ----
@@ -98,18 +108,37 @@ class EmbeddedRuntime private constructor(context: Context) {
             set(Status(Phase.NO_MODEL, "The on-device model (about 1 GB) will download on Wi-Fi, or allow mobile data in Settings."))
             return
         }
-        if (!downloadRunning.compareAndSet(false, true)) return
+        val started = synchronized(lock) { downloadRunning.compareAndSet(false, true) }
+        if (!started) return
         Thread({
             try {
                 downloadNow()
             } finally {
                 downloadRunning.set(false)
+                if (hasModel()) set(Status(Phase.STOPPED)) else set(status)
             }
         }, "jarvis-model-download").apply { isDaemon = true }.start()
     }
 
+    val isDownloading: Boolean get() = downloadRunning.get()
+
+    fun hasPartialDownload(): Boolean = File(modelFile().path + ".part").let { it.isFile && it.length() > 0L }
+
     fun cancelDownload() {
         downloader?.cancel()
+    }
+
+    /** Delete the downloaded model and its resume/verification files. A running download must be paused first. */
+    fun deleteModel(): Boolean = synchronized(lock) {
+        if (downloadRunning.get()) return false
+        settings.embeddedRuntimeEnabled = false
+        stop("model deleted")
+        val model = modelFile()
+        val removed = listOf(model, File(model.path + ".part"), File(model.path + ".ok"))
+            .all { !it.exists() || it.delete() }
+        set(Status(if (binary() == null) Phase.NO_BINARY else Phase.NO_MODEL,
+            if (removed) "On-device model deleted." else "Could not delete every model file."))
+        removed
     }
 
     private fun downloadNow() {
