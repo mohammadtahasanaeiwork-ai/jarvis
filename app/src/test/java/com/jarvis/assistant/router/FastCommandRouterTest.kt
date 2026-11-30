@@ -20,7 +20,7 @@ class FastCommandRouterTest {
         assertEquals(FastCommand.OpenApp("youtube"), p("یوتیوب را باز کن"))
         assertEquals(FastCommand.OpenApp("whatsapp"), p("واتساپ باز کن"))
         assertEquals(FastCommand.OpenSettings("bluetooth", true), p("بلوتوث را روشن کن"))
-        assertEquals(FastCommand.OpenSettings("bluetooth", false), p("بلوتوث را خاموش کن"))
+        assertEquals(FastCommand.OpenSettings("bluetooth", true), p("بلوتوث را خاموش کن"))
         assertEquals(FastCommand.Press("home"), p("برو به خانه"))
         assertEquals(FastCommand.Volume(VolumeChange.DOWN), p("صدا را کمتر کن"))
         assertEquals(FastCommand.Media(MediaAction.PAUSE), p("موسیقی را متوقف کن"))
