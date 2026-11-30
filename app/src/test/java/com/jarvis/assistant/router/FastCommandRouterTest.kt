@@ -16,6 +16,19 @@ class FastCommandRouterTest {
         assertEquals(FastCommand.OpenApp("play store"), p("can you open play store please"))
     }
 
+    @Test fun opensAppsInPersian() {
+        assertEquals(FastCommand.OpenApp("youtube"), p("یوتیوب را باز کن"))
+        assertEquals(FastCommand.OpenApp("whatsapp"), p("واتساپ باز کن"))
+    }
+
+    @Test fun basicPersianPhoneCommands() {
+        assertEquals(FastCommand.Press("back"), p("برگرد"))
+        assertEquals(FastCommand.Scroll("down"), p("اسکرول کن پایین"))
+        assertEquals(FastCommand.Volume(VolumeChange.UP), p("صدا را زیاد کن"))
+        assertEquals(FastCommand.Flashlight(true), p("چراغ قوه را روشن کن"))
+        assertEquals(FastCommand.SetLanguage("fa"), p("persian mode"))
+    }
+
     @Test fun opensAppsInHinglishAndHindi() {
         assertEquals(FastCommand.OpenApp("youtube"), p("YouTube kholo"))
         assertEquals(FastCommand.OpenApp("whatsapp"), p("WhatsApp khol do"))

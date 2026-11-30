@@ -10,7 +10,7 @@ object FastCommandRouter {
     private const val MAX_WORDS = 12
 
     private val MODE = Regex("""^(?:go |switch to |switch |use |set |turn on )?(offline|online|auto|automatic)(?: mode)?(?: on| karo| kar do| kar de| chalu karo)?$""")
-    private val LANG = Regex("""^(?:please )?(?:(?:speak|listen|talk|understand|reply|bolo|suno|samjho)(?: to me)?(?: in| me| mein)? )?(hindi|hinglish|english)(?: mode)?(?: me| mein| on| karo| kar do| suno| samjho| bolo)*$""")
+    private val LANG = Regex("""^(?:please )?(?:(?:speak|listen|talk|understand|reply|bolo|suno|samjho)(?: to me)?(?: in| me| mein)? )?(hindi|hinglish|english|persian|farsi)(?: mode)?(?: me| mein| on| karo| kar do| suno| samjho| bolo)*$""")
 
     private val BACK = Regex("""^(?:go |press |navigate |take me )?back(?: button| karo| kar do| jao| chalo| ja)?$|^(?:peeche|piche|wapas|vapas)(?: jao| ja| chalo| karo| kar do)?$""")
     private val HOME = Regex("""^(?:go |press |take me |navigate |show )?(?:to )?(?:the )?home(?: screen| button| page)?(?: par| pe)?(?: jao| ja| chalo| karo| kar do| dikhao)?$""")
@@ -132,9 +132,19 @@ object FastCommandRouter {
     }
 
     private fun language(t: String, words: List<String>): FastCommand? {
-        val m = LANG.matchEntire(t) ?: return null
-        if (words.size == 1) return null
-        return FastCommand.SetLanguage(if (m.groupValues[1] == "english") "en" else "hi")
+        val normalized = t.trim()
+        if (normalized in setOf("persian", "farsi", "speak persian", "talk persian", "listen persian", "persian speak", "persian talk")) {
+            return FastCommand.SetLanguage("fa")
+        }
+        val m = LANG.matchEntire(normalized) ?: return null
+        if (words.size == 1 && m.groupValues[1] !in setOf("persian", "farsi")) return null
+        return FastCommand.SetLanguage(
+            when (m.groupValues[1]) {
+                "english" -> "en"
+                "persian", "farsi" -> "fa"
+                else -> "hi"
+            },
+        )
     }
 
     private fun press(t: String): FastCommand? = when {

@@ -8,6 +8,7 @@ import java.text.Normalizer
  */
 object Lexicon {
     private const val DEVANAGARI_DIGITS = "०१२३४५६७८९"
+    private const val PERSIAN_ARABIC_DIGITS = "۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩"
     private val AM_PM = Regex("""\b([ap])\.\s?m\b\.?""")
     private val PUNCTUATION = Regex("""[^\p{L}\p{M}\p{N}:+\s]""")
     private val LEADING_PHRASES = listOf("can you", "could you", "would you", "will you", "can u")
@@ -41,6 +42,23 @@ object Lexicon {
         "टाइमर" to "timer", "अलार्म" to "alarm", "मिनट" to "minute", "घंटा" to "ghanta", "घंटे" to "ghante", "सेकंड" to "second",
         "सुबह" to "subah", "शाम" to "shaam", "रात" to "raat", "दोपहर" to "dopahar", "टाइम" to "time", "बैटरी" to "battery",
         "वाईफाई" to "wifi", "वाईफ़ाई" to "wifi", "वाई-फाई" to "wifi", "ब्लूटूथ" to "bluetooth", "जार्विस" to "jarvis", "जारविस" to "jarvis",
+        // Persian command vocabulary mapped into the existing safe command grammar.
+        "باز" to "kholo", "بازکردن" to "kholo", "بازکن" to "kholo",
+        "را" to "", "رو" to "", "کن" to "", "به" to "", "قوه" to "",
+        "لطفا" to "please", "لطفاً" to "please",
+        "روشن" to "jalao", "خاموش" to "band", "زیاد" to "badhao", "بیشتر" to "badhao",
+        "کم" to "kam", "پایین" to "neeche", "پایینتر" to "neeche", "بالا" to "upar",
+        "برگرد" to "back", "عقب" to "back", "خانه" to "home", "اصلی" to "",
+        "اسکرول" to "scroll", "صدا" to "awaaz", "آواز" to "awaaz", "ولوم" to "volume",
+        "چراغ" to "torch", "موزیک" to "music", "موسیقی" to "music",
+        "آهنگ" to "gaana", "ترانه" to "gaana", "پخش" to "chalao", "مکث" to "pause",
+        "توقف" to "roko", "بعدی" to "agla", "قبلی" to "pichla",
+        "عکس" to "photos", "دوربین" to "camera", "تصویر" to "photos",
+        "جستجو" to "search", "جست‌وجو" to "search", "بگرد" to "dhundo",
+        "تایمر" to "timer", "زمان‌سنج" to "timer", "آلارم" to "alarm", "هشدار" to "alarm",
+        "ساعت" to "time", "باتری" to "battery", "وایفای" to "wifi", "وای‌فای" to "wifi",
+        "بلوتوث" to "bluetooth", "تماس" to "call", "زنگ" to "call", "شماره" to "phone",
+        "واتساپ" to "whatsapp", "واتس‌اپ" to "whatsapp",
         // apps
         "यूट्यूब" to "youtube", "व्हाट्सएप" to "whatsapp", "व्हाट्सऐप" to "whatsapp", "वाट्सएप" to "whatsapp", "वॉट्सएप" to "whatsapp",
         "व्हाट्सअप" to "whatsapp", "इंस्टाग्राम" to "instagram", "फेसबुक" to "facebook", "क्रोम" to "chrome", "कैमरा" to "camera",
@@ -57,12 +75,20 @@ object Lexicon {
         t = buildString(t.length) {
             for (c in t) {
                 val d = DEVANAGARI_DIGITS.indexOf(c)
-                append(if (d >= 0) '0' + d else c)
+                val fa = PERSIAN_ARABIC_DIGITS.indexOf(c)
+                append(when {
+                    d >= 0 -> '0' + d
+                    fa in 0..9 -> '0' + fa
+                    fa in 10..19 -> '0' + (fa - 10)
+                    else -> c
+                })
             }
         }
         t = AM_PM.replace(t) { "${it.groupValues[1]}m" }
         t = PUNCTUATION.replace(t, " ")
-        return t.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ") { WORDS[it] ?: it }
+        return t.split(Regex("\\s+")).filter { it.isNotEmpty() }
+            .mapNotNull { word -> (WORDS[word] ?: word).takeIf { it.isNotBlank() } }
+            .joinToString(" ")
     }
 
     /** [normalize] plus politeness words dropped from the start and end ("hey jarvis, can you open youtube please"). */

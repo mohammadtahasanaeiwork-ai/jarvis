@@ -170,10 +170,10 @@ class HomeFragment : Fragment() {
             Toast.makeText(requireContext(), getString(R.string.chat_disabled), Toast.LENGTH_SHORT).show()
             return
         }
-        // Get out of the way so the agent can use the phone.
+        // Keep the conversation visible. Android switches apps naturally only when a
+        // phone action explicitly launches another app; ordinary chat must not background Jarvis.
         if (startJarvis(JarvisService.ACTION_RUN, task)) {
             ui.commandInput.setText("")
-            requireActivity().moveTaskToBack(true)
         }
     }
 
