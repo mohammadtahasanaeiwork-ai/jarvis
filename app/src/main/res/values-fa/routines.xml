@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="routines">روال‌ها</string>
+    <string name="routine_create">ساخت روال دلخواه</string>
+    <string name="routine_edit">ویرایش روال</string>
+    <string name="routine_edit_named">ویرایش %1$s</string>
+    <string name="routine_run">اجرا</string>
+    <string name="routine_run_named">اجرای %1$s</string>
+    <string name="routine_name">نام روال</string>
+    <string name="routine_add">افزودن اقدام</string>
+    <string name="routine_add_notes">افزودن برنامه یادداشت‌ها</string>
+    <string name="routine_preview">پیش‌نمایش و ذخیره</string>
+    <string name="routine_name_needed">نامی وارد کنید که بتوانید آن را به Jarvis بگویید.</string>
+    <string name="routine_steps_needed">حداقل یک اقدام اضافه کنید.</string>
+    <string name="routine_duplicate">روال دیگری از این نام استفاده می‌کند.</string>
+    <string name="routine_step_row">%1$d. %2$s</string>
+    <string name="routine_delete_ask">روال «%1$s» حذف شود؟</string>
+    <string name="routine_change">تغییر اقدام</string>
+    <string name="routine_up">انتقال به بالا</string>
+    <string name="routine_down">انتقال به پایین</string>
+    <string name="routine_remove">حذف مرحله</string>
+    <string name="routine_action">انتخاب یک اقدام</string>
+    <string name="routine_volume">بلندی صدای رسانه (%)</string>
+    <string name="routine_timer">زمان‌سنج (دقیقه)</string>
+    <string name="routine_app">بازکردن یک برنامه</string>
+    <string name="routine_volume_value">تنظیم بلندی صدای رسانه روی %1$d%%</string>
+    <string name="routine_timer_value">شروع زمان‌سنج به مدت %1$d دقیقه</string>
+    <string name="routine_app_value">بازکردن %1$s</string>
+    <string name="routine_range">عددی بین %1$d تا %2$d وارد کنید.</string>
+    <string name="routine_no_apps">هیچ برنامه‌ای برای بازکردن در دسترس نیست.</string>
+    <string name="routine_app_missing">برنامه انتخاب‌شده دیگر روی این گوشی در دسترس نیست.</string>
+    <string name="routine_stopped">روال متوقف شد.</string>
+    <string name="routine_progress">مرحله %1$d از %2$d. %3$s.</string>
+    <string name="routine_failed">%1$s %2$s</string>
+    <string name="routine_continue_hint">برای ردکردن این مرحله و اجرای بقیه مراحل، بگویید یا بنویسید «ادامه روال»؛ برای توقف، «لغو» را بگویید.</string>
+    <string name="routine_done">%1$s به پایان رسید.</string>
+    <plurals name="routine_partial">
+        <item quantity="one">%1$s به پایان رسید. %2$d مرحله رد شد.</item>
+        <item quantity="other">%1$s به پایان رسید. %2$d مرحله رد شد.</item>
+    </plurals>
+    <string name="routine_busy">کار دیگری هنوز در حال استفاده از صفحه است. کمی بعد دوباره روال را اجرا کنید.</string>
+    <string name="routine_not_paused">هیچ روال متوقف‌شده‌ای برای ادامه‌دادن وجود ندارد.</string>
+    <string name="routine_not_found">این روال را پیدا نکردم. نام آن را در خانه ← روال‌ها بررسی کنید.</string>
+    <string name="routine_voice_hint">نام روال را بگویید یا آن را در صفحه خانه بنویسید.</string>
+    <string name="routine_volume_failed">Android نتوانست بلندی صدای رسانه را روی مقدار درخواستی تنظیم کند.</string>
+</resources>
