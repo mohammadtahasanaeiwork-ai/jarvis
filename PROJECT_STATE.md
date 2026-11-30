@@ -290,3 +290,23 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - Release remains blocked: the last recorded release workflow signing mismatch is unchanged (CI used certificate SHA-256 `EA7A4697788A775F777A441D357337276E34D49B173A1B477A9603D664D0551F`, while the intended permanent signer is `1DBD3CC1113C79EA9D451F7356D472CA48E5C36C63E965783B8D687DF527C0DD`). Release `v0.1.0` still has no APK assets. Do not change the expected signer fingerprint to match the unintended key.
 - No physical-device install or Poco X5 Pro functional test was possible in this session. Accessibility actions, background microphone, Persian ASR/TTS quality, local Qwen inference, backup/restore and update-signature migration remain unverified on device.
 - **Next action:** (1) user privately verifies that the original local `jarvis-release.jks` alias `jarvis-release` has the intended `1DBD...` fingerprint and updates only the GitHub Actions `KEYSTORE_BASE64` secret if needed; (2) user installs the exact-head ARM64 Debug APK or performs backup-first migration if replacing a differently signed build; (3) continue source and on-device Persian QA, then prepare a new signed release tag (not old `v0.1.0`).
+
+
+## 15. Live continuation verification — 2026-12-01 (branch head, CI #49 and Release failure diagnosis)
+
+- Re-read this checkpoint from the live `persian-support` branch. Current branch head at verification time: `c118d8c6a8b45459ee4fdda30d85b75a2d9b06eb`.
+- Compared `0c2c476996f14179aa1c2e346e707e2ef7812659...c118d8c6a8b45459ee4fdda30d85b75a2d9b06eb`: exactly two commits ahead, both modifying only `PROJECT_STATE.md` (55 added lines); no application source changes after the tested SHA.
+- Live Actions listing shows latest CI runs are #49 and #48; no newer run appeared in the latest five-run listing.
+- CI #49 (run ID `46526369492`) is completed with conclusion **success**, event `workflow_dispatch`, branch `persian-support`, exact application SHA `0c2c476996f14179aa1c2e346e707e2ef7812659`. Its build job and Debug APK, test/lint and screenshot artifact uploads all succeeded. Native model runtime rebuild was skipped because cached outputs were restored.
+- Run #49 artifacts are live and unexpired at verification time:
+  - `jarvis-debug-apk`, ID `15429342626`, archive size 167,642,847 bytes.
+  - `test-and-lint-reports`, ID `15429352815`.
+  - `screenshots`, ID `15429218193`.
+  - Run #49 test report archive has not yet been downloaded and parsed; do not copy the #48 test count onto #49.
+- CI #48 remains the parsed test evidence: 260 tests, 0 failures, 0 errors, 0 skipped; Android Lint 0 errors and 29 warnings. Its exact APK hashes and ABI checks are recorded in section 14.
+- Release v`0.1.0` was rechecked through GitHub API and has **zero release assets**.
+- Re-fetched Release workflow run #1 (`46486640474`) and its job logs. The live log excerpt shows `base64: error: invalid input` during the keystore decode command, and the job failed before the signed APK build, certificate verification and publishing steps. Therefore, the earlier statement in section 12 that this same run reached APK signature verification and reported a certificate fingerprint mismatch is **not supported by the currently retrieved run log**; treat the signer-mismatch diagnosis as unverified until a corrected release run produces an APK and reports its signer.
+- The current release workflow decodes `KEYSTORE_BASE64` into a temporary JKS before running `assembleRelease`. The immediate repository-side release blocker evidenced by run #1 is malformed/invalid Base64 input (or an invalidly encoded secret); secret values cannot be inspected through this connection and must not be shared in chat.
+- Required next action: on the user's device, verify the original local JKS alias `jarvis-release` has the intended SHA-256 fingerprint `1DBD3CC1113C79EA9D451F7356D472CA48E5C36C63E965783B8D687DF527C0DD`; only if it matches, freshly Base64-encode that exact file without line breaks and replace GitHub Actions secret `KEYSTORE_BASE64` privately. Do not change `RELEASE_SIGNER_SHA256` to an unverified fingerprint.
+- After the secret is corrected, create a **new** release tag (e.g. `v0.1.1`) on the current `persian-support` source, not the old `v0.1.0` tag; build and verify signed APKs before publishing.
+- Persian recognition still requests Android `fa-IR`; bundled offline Persian ASR/TTS remains unverified. No Poco X5 Pro runtime test has been evidenced. Backup-first migration and on-device QA remain outstanding.
