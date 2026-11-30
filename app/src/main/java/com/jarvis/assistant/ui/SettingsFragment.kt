@@ -277,7 +277,12 @@ class SettingsFragment : Fragment() {
         ui.previewButton.isEnabled = false
         ui.previewButton.text = getString(R.string.speaking_ellipsis)
         val speaker = preview ?: Speaker(requireContext()).also { preview = it }
-        speaker.speak("Good evening. This is the $voice voice. All systems are online and ready when you are.") {
+        val sample = when (settings.speechLanguage) {
+            "fa" -> "سلام. من جارویس هستم. همه سیستم‌ها آماده هستند."
+            "hi" -> "नमस्ते। मैं जार्विस हूँ। सभी सिस्टम तैयार हैं।"
+            else -> "Good evening. This is the $voice voice. All systems are online and ready when you are."
+        }
+        speaker.speak(sample) {
             _ui?.let {
                 it.previewButton.isEnabled = true
                 it.previewButton.setText(R.string.preview_voice)
