@@ -57,14 +57,22 @@ class SystemVoice(context: Context) : VoiceEngine {
         if (!ready) { onDone(); return }
         if (languageTag != null) {
             val result = tts.setLanguage(Locale.forLanguageTag(languageTag))
-            lastLanguageError = if (result < TextToSpeech.LANG_AVAILABLE) {
-                "The phone does not have a $languageTag text-to-speech voice installed."
-            } else null
-            if (result < TextToSpeech.LANG_AVAILABLE) tts.setLanguage(Locale.getDefault())
+            if (result < TextToSpeech.LANG_AVAILABLE) {
+                // Never silently speak a Persian reply with an unrelated default (usually English) voice.
+                lastLanguageError = "The phone does not have a $languageTag text-to-speech voice installed. Install a matching voice or choose a compatible cloud voice."
+                onDone()
+                return
+            }
+            lastLanguageError = null
         }
         val id = UUID.randomUUID().toString()
         pending[id] = onDone
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+        val result = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+        if (result != TextToSpeech.SUCCESS) {
+            pending.remove(id)
+            lastLanguageError = "Android text-to-speech could not start the requested voice."
+            onDone()
+        }
     }
 
     /** Stops speaking. Callbacks for the interrupted speech are dropped. */
