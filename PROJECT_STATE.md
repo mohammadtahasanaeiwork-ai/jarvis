@@ -235,3 +235,32 @@ The next agent must inspect the repository before acting; this checkpoint is con
   - The next release should use a new tag (e.g. `v0.1.1`) on the current verified source; do not rebuild the old `v0.1.0` source tag as if it contained these fixes.
 - No physical-device install or Persian ASR/TTS, accessibility, backup/restore or update-signature test has been performed. The user has an earlier Debug installation and a downloaded local model; before uninstalling a differently signed Debug APK, export a Jarvis backup with **include models enabled** and verify the archive. The backup implementation supports the `models`, `kokoro`, `kws` and `asr` directories up to a 2 GB total, but provider credentials are intentionally excluded and must be re-entered after restore.
 - **Next action:** user verifies the original JKS fingerprint and updates only `KEYSTORE_BASE64` privately; then create a new release tag, build and verify signed APKs, and guide a backup-first migration to the permanent signer. In parallel, obtain real-device QA on the Poco X5 Pro; do not claim final completion before that test.
+
+
+## 14. Verified continuation update — 2026-12-01 (Persian ASR default, script normalization and stable CI)
+
+- Current application source head before this documentation update: `0c2c476996f14179aa1c2e346e707e2ef7812659` on `persian-support`.
+- Additional Persian improvements:
+  - Normalize Persian ZWNJ, Arabic Tatweel, Arabic Yeh/Kaf variants and Arabic vowel marks before token matching. This allows common ASR variants such as `واتس‌اپ`, `وای‌فای` and Arabic-Ya spellings of YouTube to resolve consistently.
+  - Set the default speech language to Persian (`fa`) in this Persian-support build when no language preference has been saved. Existing explicit English or Hindi choices remain respected; the user can still change language in Settings.
+  - Added regression tests for Persian ZWNJ and Arabic-script spellings, and a Settings test for the Persian default plus English/Hindi overrides.
+  - Updated the Kokoro crash-fallback test to explicitly select English because that test validates the English Kokoro path; it must not depend on the Persian default.
+- CI run #46: [46523969565](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46523969565), source SHA `3dc6e02f8271b9828200817c254a6111a7d06790`, conclusion **success**. It verified Persian ZWNJ/Arabic script normalization: 258 tests, 0 failures, 0 errors, 0 skipped; lint 0 errors and 29 warnings.
+- CI run #47 failed only because `CrashSafetyTest.kokoroFailingFallsBackAndStillFinishesSpeaking` assumed the default speech language was English. The app now correctly defaults to Persian, so the test was made explicit about selecting English for its Kokoro-specific scenario.
+- CI run #48: [46525668466](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46525668466), exact source SHA `0c2c476996f14179aa1c2e346e707e2ef7812659`, conclusion **success**.
+  - Debug APK build and ABI validation succeeded.
+  - Unit tests: **260 tests across 44 suites, 0 failures, 0 errors, 0 skipped**.
+  - Android Lint: **0 errors, 29 warnings**.
+  - Artifacts: `jarvis-debug-apk` ID `15428448145`; `test-and-lint-reports` ID `15429167783`; `screenshots` ID `15430600938`.
+  - Extracted APK SHA-256:
+    - ARM64: `1b137a1b579810db4476d4a32cd4b0e45f25dc871dd7ac1ef743e0b86541f865`
+    - ARMv7: `941443354fab1e531089d53d3ab8a6e9dd7e551a7f495b5e3b27d7aa5c2f57c3`
+    - Universal: `bd9dd86b6ef72a153b672b55acae0fc3bc0012a8584f3ab48d10dd86825e2388`
+    - x86_64: `9dde9bc96d1a8b87403ad03a97ba1c5dad9861229c91559e3ca7149bdd0e4917`
+- CI run #49 was also manually dispatched against the same exact source SHA `0c2c476996f14179aa1c2e346e707e2ef7812659` and completed successfully, independently confirming the same code state.
+- Both #46 and #48 restored cached native runtime outputs; the native runtime build step was skipped. This is not a fresh native rebuild and does not replace physical-device execution checks.
+- No real-device validation has been performed on the Poco X5 Pro. Do not claim Persian microphone recognition, Persian TTS voice availability, accessibility commands, local model inference or update migration are confirmed until tested on the device.
+- Release signing remains the only known repository-side release blocker: CI's current `KEYSTORE_BASE64` secret produced certificate SHA-256 `EA7A4697788A775F777A441D357337276E34D49B173A1B477A9603D664D0551F`, while the intended permanent signer is `1DBD3CC1113C79EA9D451F7356D472CA48E5C36C63E965783B8D687DF527C0DD`. Keep the expected fingerprint unchanged. The user must verify the original local JKS and update only `KEYSTORE_BASE64` privately.
+- Release workflow now checks out the selected release tag for both tag-push and manual-dispatch events. Once the signing secret is corrected, create a new tag (for example `v0.1.1`) on the current `persian-support` source; do not reuse old `v0.1.0` as though it contains these fixes.
+- Migration safety: before uninstalling any older Debug build with a different signature, export a Jarvis ZIP backup with the **Include models** switch enabled and verify the archive. It can preserve the local Qwen model and model directories within the 2 GB backup limit. API/provider credentials are intentionally excluded and must be re-entered after restore.
+- **Next action:** user verifies the original JKS SHA-256 and privately replaces `KEYSTORE_BASE64`; then create the new release tag, verify signed ARM64/ARMv7/Universal APKs, and proceed with backup-first installation and on-device Persian QA.
