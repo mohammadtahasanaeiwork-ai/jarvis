@@ -373,7 +373,10 @@ class JarvisService : Service() {
         speaker.speak(text) {
             if (id == speechId) {
                 // A missing Persian system voice completes silently; surface the exact problem instead of implying it spoke.
-                if (settings.speechLanguage == "fa" && speaker.lastError?.contains("fa-IR") == true) {
+                val ttsError = speaker.lastError
+                if (settings.speechLanguage == "fa" &&
+                    (ttsError?.contains("fa-IR") == true || ttsError?.contains("text-to-speech", ignoreCase = true) == true)
+                ) {
                     update(getString(R.string.tts_fa_missing))
                 }
                 finishSpeech()
