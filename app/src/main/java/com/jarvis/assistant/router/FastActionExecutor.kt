@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.icu.util.PersianCalendar
+import android.icu.util.ULocale
 import android.media.AudioManager
 import android.net.Uri
 import android.os.BatteryManager
@@ -37,6 +39,7 @@ import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.roundToInt
 import android.provider.Settings as AndroidSettings
 
@@ -478,19 +481,35 @@ class FastActionExecutor(
 
     // ---- Things Jarvis can answer itself ----
 
+    private fun persianDigits(value: String): String =
+        value.map { digit -> if (digit in '0'..'9') '۰' + (digit - '0') else digit }.joinToString("")
+
     private fun ask(kind: QueryKind): Result = when (kind) {
         QueryKind.TIME -> {
             val now = Date()
             val message = if (settings.speechLanguage == "fa") {
                 val time = SimpleDateFormat("HH:mm", Locale.ROOT).format(now)
-                val persianTime = time.map { digit -> if (digit in '0'..'9') '۰' + (digit - '0') else digit }.joinToString("")
-                "الان ساعت $persianTime است."
+                "الان ساعت ${persianDigits(time)} است."
             } else {
                 "It's ${SimpleDateFormat("h:mm a", Locale.getDefault()).format(now)}."
             }
             Result(true, true, message)
         }
-        QueryKind.DATE -> Result(true, true, "Today is ${SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(Date())}.")
+        QueryKind.DATE -> {
+            val now = Date()
+            if (settings.speechLanguage == "fa") {
+                val calendar = PersianCalendar(TimeZone.getDefault(), ULocale.forLocale(Locale.forLanguageTag("fa-IR"))).apply { time = now }
+                val date = "%04d/%02d/%02d".format(
+                    Locale.ROOT,
+                    calendar.get(android.icu.util.Calendar.YEAR),
+                    calendar.get(android.icu.util.Calendar.MONTH) + 1,
+                    calendar.get(android.icu.util.Calendar.DAY_OF_MONTH),
+                )
+                Result(true, true, "امروز تاریخ ${persianDigits(date)} است.")
+            } else {
+                Result(true, true, "Today is ${SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now)}.")
+            }
+        }
         QueryKind.BATTERY -> {
             val bm = app.getSystemService(BatteryManager::class.java)
             val level = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
