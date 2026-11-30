@@ -110,6 +110,9 @@ class FastCommandRouterTest {
         assertEquals(FastCommand.Ask(QueryKind.TIME), p("ساعت چند است"))
         assertEquals(FastCommand.Ask(QueryKind.TIME), p("ساعت رو بگو"))
         assertEquals(FastCommand.Ask(QueryKind.DATE), p("what's the date"))
+        assertEquals(FastCommand.Ask(QueryKind.DATE), p("امروز چندمه"))
+        assertEquals(FastCommand.Ask(QueryKind.DATE), p("تاریخ امروز چنده"))
+        assertEquals(FastCommand.Ask(QueryKind.DATE), p("امروز چه روزیه"))
         assertEquals(FastCommand.Ask(QueryKind.BATTERY), p("battery level"))
         assertEquals(FastCommand.Ask(QueryKind.BATTERY), p("how much battery is left"))
     }
