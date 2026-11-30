@@ -151,3 +151,18 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - No clean install or real-device Persian voice/ASR/TTS, accessibility, background, backup/restore, or update-signature test has been performed on the Poco X5 Pro. Do not describe this Debug artifact as the final release.
 - Workflow emitted deprecation warnings for `actions/setup-java@v4` and Node 20-based GitHub Actions; non-blocking for run #24, but should be scheduled for maintenance.
 - **Next action:** confirm that the required release signing secrets and `RELEASE_SIGNER_SHA256` repository variable are already configured (without sharing their values in chat). Then review the signing identity and release workflow, create a deliberate version tag only after confirmation, and validate the signed APKs. In parallel, install the ARM64 Debug APK on the Poco X5 Pro for functional QA.
+
+## 9. Verified continuation update — 2026-11-30 (CI run #28)
+
+- Live canonical branch head verified: `persian-support` at `b35ec71d5a63dc218aa18fe1e43b3b200b0bb37e`.
+- Commit message: `fix: translate local model resources into Hindi`.
+- CI push run #28: [run 46478925669](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46478925669), exact head SHA above, conclusion **success**.
+- The single `build` job completed successfully. Verified successful steps include `Build debug APK`, `Unit tests and lint`, and both artifact upload steps. The on-device native runtime build/cache steps were **skipped** because the workflow restored cached runtime outputs; this run does not establish a fresh native rebuild.
+- Artifacts from this exact run (not expired at checkpoint time):
+  - `jarvis-debug-apk`, artifact ID `15405334043`, archive size 167,632,972 bytes; [download artifact](https://api.github.com/repos/mohammadtahasanaeiwork-ai/jarvis/actions/artifacts/15405334043/zip).
+  - `test-and-lint-reports`, artifact ID `15406717646`; [download reports](https://api.github.com/repos/mohammadtahasanaeiwork-ai/jarvis/actions/artifacts/15406717646/zip).
+  - `screenshots`, artifact ID `15406452968`; [download screenshots](https://api.github.com/repos/mohammadtahasanaeiwork-ai/jarvis/actions/artifacts/15406452968/zip).
+- The archive size above is the GitHub artifact ZIP size, not the APK file size. The APK has not yet been downloaded/extracted and its individual APK size and SHA-256 are not yet verified.
+- The run's test/lint workflow step succeeded. Individual test count and lint warning/error totals have not yet been parsed from the report artifact; do not infer them from the job conclusion alone.
+- No Release APK, signing identity, clean device install, or real-device Persian voice/local-model validation is established by this run.
+- Next action: inspect/download the exact-run APK and reports; then continue source-level verification of the embedded model runtime and Persian voice path. Keep release signing secrets out of chat and source control.
