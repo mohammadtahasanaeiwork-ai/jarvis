@@ -370,7 +370,15 @@ class JarvisService : Service() {
             main.postDelayed({ voice.muted = false; then() }, if (bargeIn) 0L else 150L)
         }
         island { it.speaking(text) { speaker.level() } }
-        speaker.speak(text) { if (id == speechId) finishSpeech() }
+        speaker.speak(text) {
+            if (id == speechId) {
+                // A missing Persian system voice completes silently; surface the exact problem instead of implying it spoke.
+                if (settings.speechLanguage == "fa" && speaker.lastError?.contains("fa-IR") == true) {
+                    update(getString(R.string.tts_fa_missing))
+                }
+                finishSpeech()
+            }
+        }
     }
 
     private fun finishSpeech() {
