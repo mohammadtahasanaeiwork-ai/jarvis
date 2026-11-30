@@ -338,3 +338,33 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - Updated `.github/workflows/release.yml` on `persian-support` in commit `80d369fad3d6ac71bb605b57202926257cd35483`: the test/lint command retries up to three times with a short delay, and an explicit `actions/cache/save@v4` step with `if: always()` persists Robolectric runtime artifacts even if tests fail. Genuine test failures still fail the release.
 - The failed `v0.1.4` tag cannot pick up this workflow change because tag builds check out the tagged commit. A fresh tag must point to the updated branch head after this checkpoint commit. Then inspect whether tests pass from the warmed runtime cache; if not, diagnose the exact remaining failure rather than weakening or skipping tests.
 - No APK has been published. Keep existing installation intact. After release, still require APK/manifest/signature/hash checks and backup-first installation/update validation on the Poco X5 Pro. Persian ASR/TTS quality and full feature acceptance remain unverified.
+
+
+## 19. Persian conversation remediation — 2026-12-01
+
+- Live canonical branch head before this update: `e273737dbbb5186dc69d851e5d95daf999ffecdc` (branch `persian-support`). Development remains on the canonical repository; no branch or repository was created.
+- Version discrepancy resolved from live source:
+  - Git ref `v0.1.5` resolves to commit `205580f187e522530bd5d26ac2140506ada5d30a`.
+  - The Android Gradle configuration on `persian-support` still declares `versionCode = 1` and `versionName = "0.1.0"`. A tag named `v0.1.5` is therefore not evidence that the installed APK reports version 0.1.5.
+  - The checkpoint at the tag's commit records the v0.1.4 Release workflow failure; no verified v0.1.5 APK asset was established through the available repository data. Do not equate tag name, Gradle app version, and published APK version.
+- Source diagnosis:
+  - `SystemVoice.speakReady` previously detected missing `fa-IR` TTS data and then explicitly called `setLanguage(Locale.getDefault())`, silently switching Persian output to the phone's default voice. This directly explains English speech despite a Persian speech-language selection.
+  - `VoiceInput`'s bundled sherpa ASR model is explicitly English-only. `JarvisService` routes Persian recognition to Android `SpeechRecognizer` with `fa-IR`; this is service/device-dependent and is not an offline Persian ASR implementation. It also uses a one-shot recognition request rather than a persistent live stream.
+  - `FastCommandRouter` already had English and Romanized-Hindi time patterns, but the Persian vocabulary did not normalize common forms such as `چنده`, `چند`, `است`, and `الان` into a recognized clock query. The clock executor did use Android's current `Date()`, but formatted its answer in English only.
+  - Existing follow-up conversation is bounded (last three exchanges / ten-minute window) and listens for a short follow-up interval; it is not yet the fully persistent, interruption-capable Live conversation requested.
+  - The embedded Qwen runtime is packaged in the app architecture, but source inspection cannot establish that the user's downloaded GGUF is intact, loaded, or producing inference on the Poco X5 Pro.
+- Changes committed to `persian-support`:
+  - `22bc71a`: fail closed when requested Android TTS language data is missing; do not silently fall back to another language; report the missing voice through `lastLanguageError`.
+  - `502ce27`: normalize common Persian clock vocabulary in `Lexicon`.
+  - `7225e3d`: recognize normalized Persian time questions in `FastCommandRouter`.
+  - `a6ba116`: format system time as Persian text and Persian digits when the speech language is Persian; still reads the actual device clock.
+  - `e273737`: add unit-test cases for four Persian clock phrasings.
+- Validation:
+  - The new parser tests are committed but have **not yet been executed in CI** in this continuation.
+  - The combined commit-status endpoint returned an empty status list for the inspected head; this is **unverified**, not a pass.
+  - No APK was built or installed in this work session. No physical-device TTS/ASR/local-inference or live-interruption test has been performed.
+- Status classification:
+  1. Implemented, automatic tests passing: **none newly claimed** (tests are committed; CI result pending).
+  2. Implemented, physical-device verification pending: Persian TTS no-fallback behaviour; Persian clock parser and system-time response.
+  3. Not yet completed: reliable Persian ASR validation; persistent live conversation/VAD tuning; real local Qwen model integrity/inference validation; complete Persian UI/RTL audit; on-device performance and battery measurements.
+- Next action: verify CI for the new head and fix any real test failures; then implement and test the Persian TTS/clock behaviour in isolation, followed by the required Poco X5 Pro checks. Preserve the existing installation and user data.
