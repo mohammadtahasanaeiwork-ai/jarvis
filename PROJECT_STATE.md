@@ -368,3 +368,17 @@ The next agent must inspect the repository before acting; this checkpoint is con
   2. Implemented, physical-device verification pending: Persian TTS no-fallback behaviour; Persian clock parser and system-time response.
   3. Not yet completed: reliable Persian ASR validation; persistent live conversation/VAD tuning; real local Qwen model integrity/inference validation; complete Persian UI/RTL audit; on-device performance and battery measurements.
 - Next action: verify CI for the new head and fix any real test failures; then implement and test the Persian TTS/clock behaviour in isolation, followed by the required Poco X5 Pro checks. Preserve the existing installation and user data.
+
+
+## 20. Persian TTS error visibility — 2026-12-01
+
+- Continued only on `persian-support`; latest application changes are now followed by a documentation checkpoint.
+- Additional commits:
+  - `036930e`: add a user-facing English fallback string for missing Persian TTS.
+  - `bd5a5cf`: add the Persian translation for that message.
+  - `990dc0d`: after a speech attempt, Jarvis checks the requested Persian TTS error and surfaces a localized status/notification instead of silently completing as though audio was played.
+- Resource consistency check: default `values/strings.xml` and Persian `values-fa/strings.xml` each contain 277 unique string names, including the new error message. This is a structural check only; Android resource compilation remains pending.
+- The chat system prompt was inspected and explicitly asks the model to reply concisely in the user's language, including Persian. The observed English voice issue is therefore in the TTS selection/fallback path, not an absent Persian instruction in the chat prompt.
+- Validation remains pending: no Android Gradle build or unit test execution was possible from this environment (the public Git clone attempt could not resolve github.com); the GitHub combined-status endpoint returned no status entries for the inspected head. Do not mark the new tests or build as passing until a real CI run is observed.
+- No APK build, install, or device-side test was performed. The TTS error handling and clock response require verification on the Poco X5 Pro, including a device with no Persian TTS voice and one with a Persian voice installed.
+- Next action: obtain exact-head CI evidence, resolve any compilation/test failures, then proceed to device-side ASR/TTS and local-model validation. Keep the existing installation and data intact.
