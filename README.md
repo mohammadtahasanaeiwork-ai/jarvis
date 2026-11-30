@@ -6,6 +6,9 @@
 
 **A voice assistant for Android that uses your phone for you.**
 
+> **Project continuation:** This repository's single source of truth for ongoing Persian Jarvis development is [PROJECT_STATE.md](PROJECT_STATE.md). Continue on `persian-support`; do not create a separate Jarvis Completion project or long-lived parallel branch.
+
+
 Say *"Hey Jarvis, text Mum I'm on my way"* and Jarvis opens the app, finds the chat, drafts the message and lets you review and tap Send on your phone. It works with Claude, OpenAI, or a model running on your own computer.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
