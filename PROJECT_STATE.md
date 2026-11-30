@@ -328,3 +328,13 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - The APK signer SHA-256 verification progressed past the digest comparison, so the configured permanent signer matched. Release verification then failed because `apkanalyzer` was not on PATH (`command not found`); publication was skipped.
 - Workflow fix committed to `persian-support`: `3d8f3fd981e9643c5ac7e72ed5563be99f755383`. The non-debuggable check now uses the Android build-tools `aapt dump badging` executable already located by the workflow, instead of assuming `apkanalyzer` is on PATH.
 - The failed `v0.1.3` tag still references the prior workflow; create a fresh tag `v0.1.4` at commit `3d8f3fd981e9643c5ac7e72ed5563be99f755383` to run the corrected workflow. Do not uninstall any existing Jarvis installation. Device QA, backup-first migration, and Persian speech quality validation remain outstanding.
+
+
+## 18. Release v0.1.4 test-runtime failure and CI resilience fix — 2026-12-01
+
+- Release run [46533874445](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46533874445), tag `v0.1.4`, completed **failure** during `testDebugUnitTest`; release APK assembly, signer verification and publishing were skipped.
+- Test report summary: 260 tests completed, 26 failed. The failures shared Robolectric's `MavenArtifactFetcher` path and `java.io.IOException` while fetching Android framework runtime artifacts; the log did not expose a more specific HTTP status. This is evidence of a test-runtime dependency download failure, not 26 demonstrated independent application defects.
+- The release workflow's Robolectric cache restore missed (`~/.m2/repository/org/robolectric` was not cached). The existing `actions/cache@v4` step does not persist the cache on a failed job by default.
+- Updated `.github/workflows/release.yml` on `persian-support` in commit `80d369fad3d6ac71bb605b57202926257cd35483`: the test/lint command retries up to three times with a short delay, and an explicit `actions/cache/save@v4` step with `if: always()` persists Robolectric runtime artifacts even if tests fail. Genuine test failures still fail the release.
+- The failed `v0.1.4` tag cannot pick up this workflow change because tag builds check out the tagged commit. A fresh tag must point to the updated branch head after this checkpoint commit. Then inspect whether tests pass from the warmed runtime cache; if not, diagnose the exact remaining failure rather than weakening or skipping tests.
+- No APK has been published. Keep existing installation intact. After release, still require APK/manifest/signature/hash checks and backup-first installation/update validation on the Poco X5 Pro. Persian ASR/TTS quality and full feature acceptance remain unverified.
