@@ -3,6 +3,9 @@ name: CI
 on:
   push:
     branches: [main, master, persian-support]
+    paths-ignore:
+      - 'PROJECT_STATE.md'
+      - 'FUTURE_IDEAS.md'
   pull_request:
   workflow_dispatch:
 
