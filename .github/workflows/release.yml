@@ -82,6 +82,7 @@ jobs:
           JARVIS_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           JARVIS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          set -euo pipefail
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           JARVIS_KEYSTORE="$RUNNER_TEMP/release.jks" ./gradlew assembleRelease
           python3 scripts/check-apk-abis.py release
@@ -95,12 +96,28 @@ jobs:
         env:
           SIGNER_SHA256: ${{ vars.RELEASE_SIGNER_SHA256 }}
         run: |
+          set -euo pipefail
           build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          expected="$(tr -d '[:space:]:' <<< "$SIGNER_SHA256" | tr '[:upper:]' '[:lower:]')"
           for apk in Jarvis-"${RELEASE_TAG}"*.apk; do
+            echo "Verifying $apk"
             certificates="$("$build_tools/apksigner" verify --print-certs "$apk")"
-            digest="$(sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' <<< "$certificates")"
-            [[ "${digest,,}" == "${SIGNER_SHA256,,}" ]]
-            [[ "$(apkanalyzer manifest debuggable "$apk")" == false ]]
+            digest="$(sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' <<< "$certificates" | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')"
+            if [[ -z "$digest" ]]; then
+              echo "::error::Could not read signer SHA-256 digest from apksigner output:"
+              printf '%s\n' "$certificates"
+              exit 1
+            fi
+            if [[ "$digest" != "$expected" ]]; then
+              echo "::error::Signer mismatch for $apk. Expected $expected, got $digest"
+              exit 1
+            fi
+            debuggable="$(apkanalyzer manifest debuggable "$apk")"
+            if [[ "$debuggable" != false ]]; then
+              echo "::error::$apk is debuggable ($debuggable)"
+              exit 1
+            fi
+            echo "Verified signer and non-debuggable manifest: $apk"
           done
 
       - name: Publish release assets
