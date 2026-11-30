@@ -35,6 +35,8 @@ jobs:
           [[ "$SIGNER_SHA256" =~ ^[[:xdigit:]]{64}$ ]]
 
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.RELEASE_TAG }}
 
       - uses: actions/setup-java@v4
         with:
