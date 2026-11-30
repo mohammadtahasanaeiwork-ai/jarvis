@@ -54,7 +54,11 @@ class SystemVoice(context: Context) : VoiceEngine {
     }
 
     private fun speakReady(text: String, languageTag: String?, onDone: () -> Unit) {
-        if (!ready) { onDone(); return }
+        if (!ready) {
+            lastLanguageError = "Android text-to-speech is unavailable or failed to initialize."
+            onDone()
+            return
+        }
         if (languageTag != null) {
             val result = tts.setLanguage(Locale.forLanguageTag(languageTag))
             if (result < TextToSpeech.LANG_AVAILABLE) {
