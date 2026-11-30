@@ -73,7 +73,27 @@ jobs:
           key: ${{ steps.llama-cache.outputs.cache-primary-key }}
 
       - name: Run tests and lint
-        run: ./gradlew testDebugUnitTest lintDebug
+        run: |
+          set -euo pipefail
+          # Robolectric downloads Android framework jars at test runtime (outside Gradle's cache).
+          # Retry transient Maven/network failures; genuine test failures remain failures.
+          for attempt in 1 2 3; do
+            if ./gradlew testDebugUnitTest lintDebug; then
+              exit 0
+            fi
+            if [[ "$attempt" -lt 3 ]]; then
+              echo "Tests/lint attempt $attempt failed; retrying after Maven/Robolectric cache warm-up..."
+              sleep 15
+            fi
+          done
+          exit 1
+
+      - name: Persist Robolectric runtime cache even after test failure
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-sdk-${{ runner.os }}-${{ hashFiles('app/build.gradle.kts') }}
 
       - name: Build signed release APK
         env:
