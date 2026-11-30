@@ -44,6 +44,10 @@ object Lexicon {
         "वाईफाई" to "wifi", "वाईफ़ाई" to "wifi", "वाई-फाई" to "wifi", "ब्लूटूथ" to "bluetooth", "जार्विस" to "jarvis", "जारविस" to "jarvis",
         // Persian command vocabulary mapped into the existing safe command grammar.
         "باز" to "kholo", "بازکردن" to "kholo", "بازکن" to "kholo",
+        "برو" to "go", "بروید" to "go", "رفتن" to "go",
+        "افزایش" to "badhao", "افزایش‌دادن" to "badhao", "زیادتر" to "badhao",
+        "کاهش" to "ghatao", "کمتر" to "kam", "متوقف" to "roko", "متوقف‌کردن" to "roko",
+        "فعال" to "enable", "فعال‌کردن" to "enable", "غیرفعال" to "disable", "غیرفعال‌کردن" to "disable",
         "را" to "", "رو" to "", "کن" to "", "به" to "", "قوه" to "",
         "لطفا" to "please", "لطفاً" to "please",
         "روشن" to "jalao", "خاموش" to "band", "زیاد" to "badhao", "بیشتر" to "badhao",
