@@ -103,3 +103,15 @@ When a new chat starts, the user should only need to say:
 > Continue Jarvis from the repository's `PROJECT_STATE.md` checkpoint. Inspect the live `persian-support` branch and CI, then resume the next unfinished action. Do not create a separate Jarvis project or parallel completion branch.
 
 The next agent must inspect the repository before acting; this checkpoint is context, not a substitute for source-code verification.
+
+
+## 7. Future ideas and technology observatory
+
+- The living idea register is [`FUTURE_IDEAS.md`](./FUTURE_IDEAS.md).
+- Use it to capture future-facing tools, APIs, repositories, models, workflows and architectural ideas discovered by the user or an agent.
+- New ideas are not implementation approval and must not derail the active APK completion milestone.
+- Each entry should record its source, potential user value, Jarvis fit, dependencies, risks, evaluation requirements, status and one next step.
+- Evaluate external services for current pricing, quotas, availability, privacy, security, license and vendor lock-in before integration.
+- Keep integrations provider-neutral where practical and preserve user approval for consequential actions.
+- Current captured examples: Tavily as a candidate web-intelligence/search provider; Simpson Associates' advertised AI-agent discovery workshop as a methodology reference (not an API or Jarvis plugin).
+- At session handoff, record new ideas or status changes in `FUTURE_IDEAS.md`, while keeping the engineering next action focused on the active release milestone.
