@@ -118,6 +118,7 @@
     <string name="mode_online_hint">Cloud models first, the on-phone model if the internet is down.</string>
     <string name="mode_offline_hint">AI answers use only the on-phone model. Persian speech recognition still uses the Android speech service and may use the internet.</string>
     <string name="lang_hi_hint">Uses the Android Hindi/Hinglish speech service; availability and internet use depend on the installed recognizer. Wake word still works offline.</string>
+    <string name="tts_fa_missing">A Persian text-to-speech voice is not installed or available. Install a Persian voice in Android settings or choose a compatible cloud voice.</string>
     <string name="lang_fa_hint">Persian speech recognition uses the Android speech service and may require internet. Spoken Persian replies require a Persian voice installed in Android text-to-speech, or a configured cloud voice.</string>
     <string name="lang_en_hint">Offline recognition on your phone. English only.</string>
     <string name="models_title">Models</string>
