@@ -82,9 +82,9 @@ object Lexicon {
         var t = devKey(raw.lowercase())
         // Persian text commonly uses ZWNJ, Arabic Yeh/Kaf and optional Arabic vowel marks.
         // Normalize these before tokenization so ASR spelling variants hit the same command vocabulary.
-        t = t.replace("\\u200c", "").replace("\\u0640", "")
-            .replace('\\u064A', '\\u06CC').replace('\\u0643', '\\u06A9')
-            .filterNot { it in '\\u064B'..'\\u065F' || it == '\\u0670' }
+        t = t.replace("\u200c", "").replace("\u0640", "")
+            .replace('\u064A', '\u06CC').replace('\u0643', '\u06A9')
+            .filterNot { it in '\u064B'..'\u065F' || it == '\u0670' }
         t = buildString(t.length) {
             for (c in t) {
                 val d = DEVANAGARI_DIGITS.indexOf(c)
