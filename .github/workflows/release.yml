@@ -112,9 +112,9 @@ jobs:
               echo "::error::Signer mismatch for $apk. Expected $expected, got $digest"
               exit 1
             fi
-            debuggable="$(apkanalyzer manifest debuggable "$apk")"
-            if [[ "$debuggable" != false ]]; then
-              echo "::error::$apk is debuggable ($debuggable)"
+            badging="$("$build_tools/aapt" dump badging "$apk")"
+            if grep -q '^application-debuggable' <<< "$badging"; then
+              echo "::error::$apk is debuggable"
               exit 1
             fi
             echo "Verified signer and non-debuggable manifest: $apk"
