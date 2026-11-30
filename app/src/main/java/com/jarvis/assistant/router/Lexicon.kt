@@ -58,6 +58,7 @@ object Lexicon {
         "تایمر" to "timer", "زمان‌سنج" to "timer", "آلارم" to "alarm", "هشدار" to "alarm",
         "ساعت" to "time", "باتری" to "battery", "وایفای" to "wifi", "وای‌فای" to "wifi",
         "بلوتوث" to "bluetooth", "تماس" to "call", "زنگ" to "call", "شماره" to "phone",
+        "یوتیوب" to "youtube",
         "واتساپ" to "whatsapp", "واتس‌اپ" to "whatsapp",
         // apps
         "यूट्यूब" to "youtube", "व्हाट्सएप" to "whatsapp", "व्हाट्सऐप" to "whatsapp", "वाट्सएप" to "whatsapp", "वॉट्सएप" to "whatsapp",
