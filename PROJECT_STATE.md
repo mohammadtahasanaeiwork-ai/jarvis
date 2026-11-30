@@ -6,7 +6,7 @@
 **Repository:** `mohammadtahasanaeiwork-ai/jarvis`  
 **Canonical development branch:** `persian-support`  
 **Original upstream/base branch:** `master` (preserve; do not develop here)  
-**Related branch:** `jarvis-completion` (verified identical to `persian-support` at the time of this checkpoint)
+**Related branch:** `jarvis-completion` (now 7 commits behind `persian-support`; no divergent commits reported)
 
 ## 1. Product goal
 
@@ -23,9 +23,10 @@ Persian Support and Jarvis Completion are not separate products or independent r
 - Continue from `persian-support`. Do not switch to `master`, fork a new repo, or create another long-lived completion branch.
 - Preserve `master` as the upstream/original-source reference.
 - GitHub comparison checked on 2026-11-30:
-  - `persian-support` was 16 commits ahead of `master`, 0 behind.
-  - `jarvis-completion` compared as **identical** to `persian-support` (0 ahead, 0 behind, 0 changed commits).
-- Last previously recorded development checkpoint: `1cbcafd111dde6c9d862c3c82ca39221d1874fc8`.
+  - `persian-support` is 23 commits ahead of `master`, 0 behind.
+  - `jarvis-completion` is 7 commits behind `persian-support`, 0 ahead (the comparison reports only the new work on `persian-support`).
+- Historical development checkpoint: `1cbcafd111dde6c9d862c3c82ca39221d1874fc8`.
+- Latest application-source commit before this checkpoint update: `7a3f1355b300191b48364c40a46acd31c6797bc8` (Persian ASR comment clarification). The immediately preceding source changes are `85b0cc8` (Persian resources) and `b78a103` (RTL support).
 - Before every continuation, query the live branch head and CI status. The recorded SHA is a historical recovery anchor, not permission to reset or overwrite a newer head.
 - Do not delete branches or rewrite history. Do not merge/reset anything merely to make branch names look tidy. Since `jarvis-completion` was identical when checked, no code migration was needed then; re-check before any branch cleanup.
 
@@ -47,6 +48,18 @@ Previously reported CI result for the recorded checkpoint:
 - A Universal Debug APK artifact was produced (reported size approximately 160 MB).
 
 These are historical reported results. Re-run CI against the current branch head before relying on them or distributing an APK.
+
+## 3A. Latest continuation findings (2026-11-30)
+
+- Live canonical branch: `persian-support`; latest application-source commit: `7a3f1355b300191b48364c40a46acd31c6797bc8`.
+- Branch comparison: `persian-support` is 23 commits ahead of `master`, 0 behind; `jarvis-completion` is 7 commits behind and has no unique commits according to the comparison.
+- Added `app/src/main/res/values-fa/strings.xml` with Persian translations for all 256 string resource names present in the default `values/strings.xml`. A structural check found no missing resource names, duplicate names, unescaped ampersands or mismatched format placeholders. This check is not a substitute for Android resource compilation or linguistic/device QA.
+- Set `android:supportsRtl="true"` in the manifest. The inspected Home, Settings, Assistant and Onboarding layouts primarily use start/end-relative positioning; full-screen RTL review remains required.
+- Confirmed `speechLanguage="fa"` routes recognition to Android `fa-IR`; spoken output requests Android TTS `fa-IR`. If the device lacks a Persian TTS voice, the current implementation falls back to the device default voice and records a language error.
+- Confirmed the Chat prompt asks the model to reply in the user's language, including Persian. Persian ASR is Android-service-dependent and may require internet; no bundled offline Persian ASR/TTS has been verified.
+- Corrected the stale JarvisService comment so it accurately describes English bundled ASR versus Android Hindi/Persian recognition.
+- CI workflow is configured to run on pushes to `persian-support`. For commit `7a3f1355b300191b48364c40a46acd31c6797bc8`, the combined-status endpoint returned an empty status list. The available workflow-run lookup only returns pull-request-triggered runs and returned none; therefore the push CI result is **not verified** (do not interpret this as a pass or a failure).
+- No new APK artifact was downloaded, built locally, or verified in this session. Release signing secrets and signer fingerprint remain unverified.
 
 ## 4. Product requirements still to finish or verify
 
@@ -79,14 +92,14 @@ Treat these as the completion checklist; inspect the source and tests before cha
 
 ## 5. Immediate next actions for the next agent
 
-1. Read this file and the repository's current README, build files, source, tests and workflows.
-2. Fetch the live head of `persian-support`; compare it with this checkpoint SHA and inspect any newer commits. Never reset to the checkpoint if the branch has advanced.
-3. Verify the live status of CI and identify the exact workflow run/artifacts for the current head.
-4. Compare `jarvis-completion` with `persian-support` again. If identical, keep `persian-support` as the only development line; do not create a duplicate branch or project.
-5. Produce a short evidence-based gap report mapped to the requirements in section 4.
-6. Implement the highest-priority remaining work directly on `persian-support` in small, testable commits. Prioritize a complete Persian end-to-end experience and a safe, reproducible installable APK.
-7. After each meaningful change, run relevant tests/build/CI and update this checkpoint with the new commit SHA, test evidence, artifacts and remaining work.
-8. Do not call the project complete until the APK is built from the canonical branch, installs on the target phone, works through the core Persian voice/chat flow, and its signing/update path is validated.
+1. Fetch the live head of `persian-support` after this checkpoint commit; never reset to an older SHA.
+2. Inspect the GitHub Actions **push** run for the live head and verify `assembleDebug`, `check-apk-abis.py debug`, `testDebugUnitTest`, `lintDebug`, and the `jarvis-debug-apk` artifact. Do not treat an empty commit-status response as CI success.
+3. If CI passes, download the exact-head Debug APK and perform a clean install and core checks on Poco X5 Pro. Record the artifact checksum and build commit.
+4. Review all screens in Persian/RTL, including dialogs, onboarding, notifications, task island, routines, models, memories and backup/restore; fix any remaining English strings or layout-direction defects.
+5. Verify the end-to-end Persian ASR → model reply → TTS flow on the target phone, including missing fa-IR TTS voice, interruption, follow-up, offline/online transitions and permission revocation.
+6. Verify release signing secrets and the permanent signer SHA-256 without exposing secret values; build and verify signed ARM64, ARMv7 and Universal Release APKs.
+7. Validate clean install, update compatibility, backup/restore, app permissions, accessibility, background execution, battery, memory and voice latency on the target phone.
+8. Do not call the project complete until the signed APK is built from the canonical branch, installs on the target phone, works through the core Persian voice/chat flow, and its signing/update path is validated.
 
 ## 6. Session handoff protocol
 
