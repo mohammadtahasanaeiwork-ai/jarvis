@@ -102,7 +102,7 @@ jobs:
           for apk in Jarvis-"${RELEASE_TAG}"*.apk; do
             echo "Verifying $apk"
             certificates="$("$build_tools/apksigner" verify --print-certs "$apk")"
-            digest="$(sed -n 's/^Signer #[0-9][0-9]* certificate SHA-256 digest: //p' <<< "$certificates" | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')"
+            digest="$(sed -nE 's/^.*certificate SHA-256 digest: ([[:xdigit:]:]+)$/\1/p' <<< "$certificates" | head -n 1 | tr -d '[:space:]:' | tr '[:upper:]' '[:lower:]')"
             if [[ -z "$digest" ]]; then
               echo "::error::Could not read signer SHA-256 digest from apksigner output:"
               printf '%s\n' "$certificates"
