@@ -256,4 +256,26 @@
     <string name="backup_export_done">बैकअप बनाया गया: %1$d फ़ाइलें, लगभग %2$d MB।</string>
     <string name="backup_restore_done">बैकअप पुनर्स्थापित: %1$d फ़ाइलें। Master Jarvis बंद रहेगा।</string>
     <string name="backup_failed">बैकअप विफल: %1$s</string>
+
+    <string name="local_model_title">डिवाइस पर स्थानीय मॉडल · Qwen 2.5 1.5B</string>
+    <string name="local_model_description">यह मॉडल क्लाउड API कुंजी के बिना इसी फ़ोन पर चलता है। पहली बार डाउनलोड करने के लिए लगभग 1 GB डेटा और पर्याप्त खाली जगह चाहिए।</string>
+    <string name="local_model_enabled">अंतर्निहित स्थानीय मॉडल का उपयोग करें</string>
+    <string name="local_model_mobile_data">मोबाइल डेटा से डाउनलोड की अनुमति दें</string>
+    <string name="local_model_status_missing">मॉडल अभी डाउनलोड नहीं हुआ है।</string>
+    <string name="local_model_status_disabled">अंतर्निहित स्थानीय मॉडल बंद है।</string>
+    <string name="local_model_status_no_binary">इस APK में इस CPU आर्किटेक्चर के लिए स्थानीय रनटाइम शामिल नहीं है।</string>
+    <string name="local_model_status_downloading">मॉडल डाउनलोड हो रहा है… %1$d%%</string>
+    <string name="local_model_status_downloading_unknown">मॉडल डाउनलोड तैयार किया जा रहा है…</string>
+    <string name="local_model_status_ready">मॉडल डाउनलोड और सत्यापित हो गया है। आवश्यकता पड़ने पर Jarvis इसे शुरू करेगा।</string>
+    <string name="local_model_status_running">स्थानीय मॉडल चल रहा है।</string>
+    <string name="local_model_status_starting">स्थानीय मॉडल शुरू हो रहा है…</string>
+    <string name="local_model_status_failed">स्थानीय मॉडल शुरू नहीं हो सका।</string>
+    <string name="local_model_download">मॉडल डाउनलोड करें</string>
+    <string name="local_model_resume">डाउनलोड फिर से शुरू करें</string>
+    <string name="local_model_pause">डाउनलोड रोकें</string>
+    <string name="local_model_delete">मॉडल हटाएँ</string>
+    <string name="local_model_delete_title">क्या स्थानीय मॉडल हटाना है?</string>
+    <string name="local_model_delete_message">डाउनलोड की गई मॉडल फ़ाइल हटाकर उसकी जगह खाली की जाएगी। अंतर्निहित मॉडल भी बंद हो जाएगा।</string>
+    <string name="local_model_delete_failed">मॉडल फ़ाइलें हटाई नहीं जा सकीं। डाउनलोड रुकने के बाद फिर कोशिश करें।</string>
+
 </resources>
