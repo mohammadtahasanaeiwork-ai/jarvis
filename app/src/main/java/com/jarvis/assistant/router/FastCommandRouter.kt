@@ -3,7 +3,7 @@ package com.jarvis.assistant.router
 import com.jarvis.assistant.ai.AiMode
 
 /**
- * The fast path: recognises simple phone commands in English, Hinglish and Devanagari Hindi so they run in
+ * The fast path: recognises simple phone commands in English, Hinglish, Hindi and supported Persian phrases so they run in
  * milliseconds without a language model. Anything it does not recognise returns null and goes to the model as before.
  */
 object FastCommandRouter {
@@ -58,7 +58,7 @@ object FastCommandRouter {
         "date" to "date", "language" to "language",
     )
     private val TOGGLE_PAGES = setOf("wifi", "bluetooth", "airplane", "hotspot", "data", "location")
-    private val TOGGLE_OK = setOf("turn", "switch", "on", "off", "enable", "disable", "the", "wifi", "wi", "fi", "bluetooth", "airplane", "flight", "mode", "hotspot", "mobile", "data", "location", "gps", "karo", "kar", "do", "chalu", "band", "shuru", "kholo")
+    private val TOGGLE_OK = setOf("turn", "switch", "on", "off", "enable", "disable", "the", "wifi", "wi", "fi", "bluetooth", "airplane", "flight", "mode", "hotspot", "mobile", "data", "location", "gps", "karo", "kar", "do", "chalu", "band", "shuru", "kholo", "jalao", "jala", "bujhao", "bujha", "activate", "deactivate")
 
     private val RUNTIME_DOWNLOAD = Regex("""^(?:download|install|get|set up|setup) (?:the )?(?:offline|local|on device|ondevice) (?:model|ai|brain)$""")
     private val RUNTIME_STATUS = Regex("""^(?:is )?(?:the )?(?:offline|local|on device|ondevice) (?:model|ai|brain) (?:status|running|ready|working)$|^(?:offline|local|on device|ondevice) (?:model|ai|brain) status$""")
