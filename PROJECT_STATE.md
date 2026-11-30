@@ -310,3 +310,12 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - Required next action: on the user's device, verify the original local JKS alias `jarvis-release` has the intended SHA-256 fingerprint `1DBD3CC1113C79EA9D451F7356D472CA48E5C36C63E965783B8D687DF527C0DD`; only if it matches, freshly Base64-encode that exact file without line breaks and replace GitHub Actions secret `KEYSTORE_BASE64` privately. Do not change `RELEASE_SIGNER_SHA256` to an unverified fingerprint.
 - After the secret is corrected, create a **new** release tag (e.g. `v0.1.1`) on the current `persian-support` source, not the old `v0.1.0` tag; build and verify signed APKs before publishing.
 - Persian recognition still requests Android `fa-IR`; bundled offline Persian ASR/TTS remains unverified. No Poco X5 Pro runtime test has been evidenced. Backup-first migration and on-device QA remain outstanding.
+
+
+## 16. Release verification parser correction — 2026-12-01
+
+- Release attempt v0.1.2: run [46531039076](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46531039076) completed **failure**. The signing prerequisite passed; Debug tests and lint passed; signed Release APK assembly passed for ARM64, ARMv7, x86_64 and Universal outputs.
+- The verification step failed only because its sed expression expected `Signer #N certificate SHA-256 digest:`, while this Android Build Tools version emits `V2 Signer: certificate SHA-256 digest:`. The log's actual digest was `1dbd3cc1113c79ea9d451f7356d472ca48e5c36c63e965783b8d687df527c0dd`, matching the intended permanent signer. The prior assumption of a key mismatch is disproven for this run.
+- Fixed `.github/workflows/release.yml` on `persian-support` in commit `e1c44c7c5442b635068f9a28bb6b0a0e239f02e6`. Digest extraction now matches the certificate SHA-256 line independent of signer prefix and normalizes separators/case.
+- The existing tag `v0.1.2` still points to the old workflow commit; do not simply rerun it because tag checkout would use the old parser. Required user action: create a fresh tag `v0.1.3` at commit `e1c44c7c5442b635068f9a28bb6b0a0e239f02e6` using GitHub CLI. Once triggered, continue checking the Release run through APK verification and publication.
+- No release APK has yet been published. Do not uninstall any existing app; backup-first migration and Poco X5 Pro runtime validation remain outstanding.
