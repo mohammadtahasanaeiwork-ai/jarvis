@@ -203,3 +203,35 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - The mismatch means the key used by CI is not the certificate fingerprint configured as expected. Do not change RELEASE_SIGNER_SHA256 to the observed digest merely to make CI pass: the intended permanent local JKS and its verified backup were previously recorded as having the expected 1DBD... fingerprint. First reconcile the local JKS fingerprint and the KEYSTORE_BASE64 secret (and confirm alias jarvis-release) without sharing any secret data. Likely fault is a different JKS encoded in KEYSTORE_BASE64, but this is not yet proven.
 - No new keystore was generated and no secret values were changed.
 - Next action (requires user): On the phone, confirm the original file $HOME/jarvis-signing/jarvis-release.jks still reports SHA-256 1DBD3CC1113C79EA9D451F7356D472CA48E5C36C63E965783B8D687DF527C0DD for alias jarvis-release. If it does, update only the GitHub Actions secret KEYSTORE_BASE64 using a fresh Base64 encoding of that exact original JKS; do not change the expected fingerprint variable or expose passwords/contents in chat. Then re-run a corrected release process, accounting for the already-published source-only v0.1.0 release (the existing workflow's gh release create command is not idempotent and needs an intentional safe retry strategy).
+
+
+## 13. Verified continuation update — 2026-12-01 (Persian command, voice preview, CI and release workflow)
+
+- Application source checkpoint: `83001d289308fcff8a1e889c85525d26a460393e` on canonical branch `persian-support`.
+- Changes since the prior checkpoint:
+  - Expanded Persian command lexicon with common navigation, volume, media and device-control terms (including go/home, increase/decrease, stop, enable/disable).
+  - Added Persian Bluetooth settings handoff recognition and expanded the safe toggle-request allowlist. Android does not permit Jarvis to silently toggle every protected system setting; for those requests it opens the relevant Android Settings screen and explicitly reports that the user must complete the toggle there.
+  - Added regression assertions for Persian Bluetooth, home navigation, volume decrease and media pause commands.
+  - Fixed the embedded model download button so it respects the user's mobile-data permission instead of unconditionally allowing a roughly 1 GB download over metered data.
+  - Changed the voice preview sample to use Persian or Hindi text when that command language is selected, so the preview actually exercises the selected TTS language.
+  - Fixed Release workflow checkout to build from the selected release tag, including manual dispatch against an existing tag. This prevents a manual release run from accidentally building the selected branch while publishing assets to an older tag.
+- CI run #42: [46521636969](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46521636969), exact source SHA `83001d289308fcff8a1e889c85525d26a460393e`, conclusion **success**.
+  - Debug APK build and ABI validation succeeded.
+  - Unit tests: **258 tests, 0 failures, 0 errors, 0 skipped** across 43 suites.
+  - Android Lint: **0 errors, 29 warnings**.
+  - Artifacts: `jarvis-debug-apk` ID `15428685167`; `test-and-lint-reports` ID `15426519812`; `screenshots` ID `15428805257`.
+  - Extracted APK SHA-256:
+    - ARM64: `549e65f2ac6d2b8338629c03984f96956f1008772eeafbf3ec3273fd9fe2b1fb`
+    - ARMv7: `2fc4ced0798ae895ac1b10d81b789d4d2e7321e44125ac582831861a5f5f529c`
+    - Universal: `948d8a8099e91f56fc558d48015c1d8918a80064c23c18aa9381918b901f7089`
+    - x86_64: `91df6fa887aaba4388e212bda961d16dbcd74f94ceac2dae714a95a1f418e09d`
+  - The exact ARM64 APK includes `libllama_server.so` and sherpa-onnx libraries. CI restored cached native runtime outputs; the native runtime build step was skipped, so this run is not evidence of a fresh native rebuild.
+- CI run #41 failed only because a new test incorrectly expected a Bluetooth off request to produce `toggleRequested=false`. The app intentionally opens Android Settings for protected toggles and returns `toggleRequested=true` for both on/off requests; the test was corrected. Run #42 then passed.
+- CI workflow now ignores push-only changes to `PROJECT_STATE.md` and `FUTURE_IDEAS.md` so checkpoint updates do not waste a full Android build. Workflow config commit: `08de9ef1503283942f307cef52595fbeda51db4f`. Its verification run #43 is pending at this checkpoint update.
+- Release remains blocked on the signing identity mismatch from Release attempt #1:
+  - Actual certificate used by the current `KEYSTORE_BASE64` secret: `EA7A4697788A775F777A441D357337276E34D49B173A1B477A9603D664D0551F`.
+  - Expected permanent signer fingerprint: `1DBD3CC1113C79EA9D451F7356D472CA48E5C36C63E965783B8D687DF527C0DD`.
+  - Do not change the expected fingerprint to match the wrong key. The user must verify the original local `jarvis-release.jks` (alias `jarvis-release`) and update only the GitHub Actions secret `KEYSTORE_BASE64` with a fresh Base64 encoding of that exact keystore. Never expose keystore data or passwords in chat.
+  - The next release should use a new tag (e.g. `v0.1.1`) on the current verified source; do not rebuild the old `v0.1.0` source tag as if it contained these fixes.
+- No physical-device install or Persian ASR/TTS, accessibility, backup/restore or update-signature test has been performed. The user has an earlier Debug installation and a downloaded local model; before uninstalling a differently signed Debug APK, export a Jarvis backup with **include models enabled** and verify the archive. The backup implementation supports the `models`, `kokoro`, `kws` and `asr` directories up to a 2 GB total, but provider credentials are intentionally excluded and must be re-entered after restore.
+- **Next action:** user verifies the original JKS fingerprint and updates only `KEYSTORE_BASE64` privately; then create a new release tag, build and verify signed APKs, and guide a backup-first migration to the permanent signer. In parallel, obtain real-device QA on the Poco X5 Pro; do not claim final completion before that test.
