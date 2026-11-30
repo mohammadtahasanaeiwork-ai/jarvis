@@ -70,6 +70,8 @@ class CrashSafetyTest {
 
     @Test
     fun kokoroFailingFallsBackAndStillFinishesSpeaking() {
+        // This test targets the English Kokoro path, independent of the Persian branch default.
+        Settings(ctx).speechLanguage = "en"
         fakeInstall(Kokoro.modelDir(ctx), listOf("voices.bin", "model.int8.onnx", "tokens.txt"))
         val speaker = Speaker(ctx)
         assertTrue(speaker.usingKokoro)
