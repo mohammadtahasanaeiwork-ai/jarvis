@@ -298,7 +298,7 @@ class Settings(context: Context) {
 
     /** "en" = offline English ASR; "hi" = Android Hindi/Hinglish ASR; "fa" = Android Persian ASR. */
     var speechLanguage: String
-        get() = prefs.getString("speech_lang", "en") ?: "en"
+        get() = prefs.getString("speech_lang", "fa") ?: "fa"
         set(v) = prefs.edit().putString("speech_lang", if (v in setOf("hi", "fa")) v else "en").apply()
 
     /** Ask before placing calls or sending messages. */
