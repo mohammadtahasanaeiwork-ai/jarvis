@@ -504,11 +504,11 @@ class JarvisService : Service() {
                 }
             }, 700)
         } else if (usePersianOfflineAsr) {
-            // The Persian Zipformer is utterance-level, so close the wake-word microphone before
-            // capturing one bounded utterance and decoding it off the main thread.
-            voice.stop()
-            val listenLocal = { persianAsr.listen { text -> onHeard(text, followUp, interrupted) } }
-            if (followUp) listenLocal() else say(wakePrompt(), then = listenLocal)
+            // Keep the existing microphone open: VoiceInput carries the audio after "Hey Jarvis"
+            // into a bounded utterance, then the offline Zipformer decodes it in the background.
+            voice.listenForPersianCommand(persianAsr, if (followUp) FOLLOW_UP_MS else 7000L) { text ->
+                onHeard(text, followUp, interrupted)
+            }
         } else if (!SpeechRecognitionPolicy.allowsPlatformRecognizer(settings.aiMode, locked)) {
             state = State.IDLE
             resumeListening()
@@ -1130,6 +1130,7 @@ class JarvisService : Service() {
         if (destroyed || !settings.switchedOn || state != State.IDLE) return
         val modes = settings.modes
         if (!modes.needsMicrophone) {
+            voice.captureForOfflineAsr = false
             voice.stop()
             google.cancel()
             persianAsr.unload()
@@ -1142,7 +1143,9 @@ class JarvisService : Service() {
             return
         }
         voice.echoCancellation = settings.interruptByTalking
-        if (settings.voiceEnabled && settings.speechLanguage == "fa" && PersianAsrModel.isInstalled(this)) {
+        voice.captureForOfflineAsr = settings.voiceEnabled &&
+            settings.speechLanguage == "fa" && PersianAsrModel.isInstalled(this)
+        if (voice.captureForOfflineAsr) {
             persianAsr.load { error -> if (error != null && !destroyed) update(error) }
         }
         voice.load { error ->
