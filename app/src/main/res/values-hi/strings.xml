@@ -280,4 +280,14 @@
     <string name="local_model_delete_message">डाउनलोड की गई मॉडल फ़ाइल हटाकर उसकी जगह खाली की जाएगी। अंतर्निहित मॉडल भी बंद हो जाएगा।</string>
     <string name="local_model_delete_failed">मॉडल फ़ाइलें हटाई नहीं जा सकीं। डाउनलोड रुकने के बाद फिर कोशिश करें।</string>
 
+    <string name="persian_voice_tip">फ़ारसी आवाज़: Mana स्वाभाविक डिफ़ॉल्ट है; Parisa एक वैकल्पिक आवाज़ है।</string>
+    <string name="voice_mana">Mana (स्वाभाविक)</string>
+    <string name="voice_parisa">Parisa (वैकल्पिक)</string>
+    <string name="persian_voice_not_downloaded">फ़ारसी आवाज़ का मॉडल अभी डाउनलोड नहीं हुआ है। Jarvis फिलहाल फ़ोन की आवाज़ का उपयोग करेगा।</string>
+    <string name="tiny_ava_slow">Tiny-Ava फ़ारसी आवाज़ तैयार कर रहा है। इसमें थोड़ा समय लग सकता है।</string>
+    <string name="persian_voice_problem">फ़ारसी आवाज़ में समस्या: %1$s</string>
+    <string name="item_persian_voice_title">फ़ारसी न्यूरल आवाज़</string>
+    <string name="item_persian_voice_sub">Tiny-Ava v2 · लगभग 43 MB · ऑफ़लाइन</string>
+    <string name="item_persian_speech_title">फ़ारसी ऑफ़लाइन वाक् पहचान</string>
+    <string name="item_persian_speech_sub">110 MB का फ़ारसी वाक् मॉडल डाउनलोड करें। पहचान इसी फ़ोन पर होगी और ऑडियो क्लाउड सेवा को नहीं भेजा जाएगा।</string>
 </resources>
