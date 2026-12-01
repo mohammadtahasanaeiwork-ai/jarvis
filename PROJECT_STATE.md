@@ -719,7 +719,7 @@ The next agent must inspect the repository before acting; this checkpoint is con
 
 1. **Source implemented and CI-verified:** Persian utterance-level Zipformer ASR path, Tiny-Ava v2 ONNX TTS path, language routing, content-integrity checks before loading, storage preflight, staged install/rollback, and unit coverage.
 2. **Not proven by CI:** actual ONNX inference using the downloaded Persian weights, speech recognition accuracy, naturalness/pronunciation, first-audio latency, sustained multi-turn conversation, barge-in quality, RAM/thermal/battery use on Poco X5 Pro.
-3. **Remaining source-level hardening:** obtain and pin SHA-256 for Tiny-Ava's three model files. Tiny-Ava interrupted downloads now resume with HTTP Range (commits `6d912a4` and `2afc929`; CI #151 passed). Current automated tests still do not perform real neural inference.
+3. **Remaining source-level hardening:** all seven Persian ASR/TTS model assets now have pinned SHA-256 values (Sections 24–25). Tiny-Ava interrupted downloads resume with HTTP Range (commits `6d912a4` and `2afc929`). Current automated tests still do not perform real neural inference.
 4. **Device/release validation remains blocked on safe installation identity:** do not uninstall, clear data, or install this Debug APK over an existing Jarvis installation until the currently installed package's signer and a data-preserving migration/update path are verified.
 
 ### Next action
@@ -758,11 +758,51 @@ The next agent must inspect the repository before acting; this checkpoint is con
   - Android Lint: **3 warnings, 0 errors**; the same three known warnings remain: `OldTargetApi`, `GradleDependency`, and `DataExtractionRules`.
   - Debug APK artifact `jarvis-debug-apk`, ID `15522370079`, ZIP size 170,819,953 bytes; archive SHA-256 `3eeaff237708a016f4e86eeb82fa25e141c4db13cc7f762d636f620fde14f3b8`.
   - Native runtime cache was restored and validated; source rebuild was skipped. Independent source rebuild remains established by CI #142.
-- Remaining integrity hardening: compute and pin SHA-256 for the three Tiny-Ava TTS assets. They currently use immutable Git blob SHA-1 pins; do not describe them as SHA-256 verified.
+- Tiny-Ava SHA-256 migration completed in commits `0567d82` and `c8bace2`; all three TTS assets now use SHA-256 at runtime. Exact hashes and CI evidence are in Section 25.
 
 ### Current next actions
 
 1. CI #154 is now confirmed successful and its exact-run artifacts are recorded above.
-2. Obtain SHA-256 pins for Tiny-Ava's three ONNX assets, then add a real-model inference test path rather than relying only on mocks and compile-time API tests.
+2. Add a real-model inference test path rather than relying only on mocks and compile-time API tests.
 3. Arrange a safe Poco X5 Pro test for model download, native ASR load/transcription, Tiny-Ava synthesis/playback, bilingual routing, barge-in, latency, RAM and thermal behavior.
 4. Keep Release signing and installation migration separate from Debug validation. Never uninstall, clear data, or overwrite a signer-incompatible installation without a verified backup and migration plan.
+
+
+## 25. Tiny-Ava SHA-256 migration and regression verification — 2026-12-01
+
+### Exact immutable model hashes
+
+- Upstream repository: `mallahyari/tiny-ava`.
+- Immutable source revision: `e980a0c3e777c5a05566f32d86349985beef2255`.
+- The audit script `scripts/audit-tiny-ava-hashes.sh` downloads each exact asset, verifies its byte length and existing Git blob SHA-1 identity, then calculates SHA-256. It runs only for a commit whose message contains `[tiny-ava-hash-audit]`.
+- Verified assets:
+  - `g2p_encoder.onnx`: 3,459,754 bytes; SHA-256 `aa22db88525e657f1c1d44ba55ebb1e7e08d8693dcc6a5a22a5c053b518a600f`.
+  - `g2p_decoder.onnx`: 5,305,604 bytes; SHA-256 `8d6635098a78d9c3c6af4fb0d01f7b6a5f3d4396fc10b0e61959b384c237a4bc`.
+  - `tiny-ava-v2.onnx`: 36,034,045 bytes; SHA-256 `ee49d4f51882cd7acbcd28ce7ace570e47897018d03db410b6b883bcc818bed2`.
+- CI #156 audit step succeeded and produced `tiny-ava-hash-audit` artifact ID `15521866111` (397 bytes; archive SHA-256 `6c26a56b82e8cd220b006cbfc77d2ab52807e0b353878bc0d7b067185ed71f3e`). CI #156's overall build failed for the obsolete helper described below; the audit artifact itself is valid.
+
+### Source migration and CI
+
+- Commit `0567d82e096403f3333d97dbbbff72669598d6d3` migrates `TinyAvaModel.Asset`, installed-file verification, and the resumable downloader from Git blob SHA-1 to SHA-256. The model tests, downloader resume tests, and `docs/PERSIAN_SPEECH_ENGINE.md` were updated.
+- CI #156: [run 46710463253](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46710463253) failed during Kotlin compilation because an obsolete, unused `downloadVerifiedAsset` helper still referenced the removed `gitBlobSha1` property. The new SHA-256 audit step had already passed. This was a real compile failure and was not reported as success.
+- Commit `c8bace25c24ee45da35ad4b16e457e74b2150a61` removes that dead helper; no active download path depended on it.
+- CI #157: [run 46711244885](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46711244885), exact commit `c8bace25c24ee45da35ad4b16e457e74b2150a61`, conclusion **success**.
+  - Debug APK build: success.
+  - Exact-run report artifact `test-and-lint-reports`, ID `15521513347`: **297 tests across 55 suites; 0 failures, 0 errors, 0 skipped**.
+  - Tiny-Ava model and downloader tests: 5 tests, all passed.
+  - Android Lint: **3 warnings, 0 errors**; known warnings remain `OldTargetApi`, `GradleDependency`, and `DataExtractionRules`.
+  - Debug APK artifact `jarvis-debug-apk`, ID `15522807648`, ZIP size 170,814,375 bytes; archive SHA-256 `1cd82071afc0e5efaa3a91b554ef428ddd70b4879b6f254fab1677ec2b2b480c`.
+  - Native runtime cache was restored and validated; source rebuild was skipped. CI #142 remains the independent source-build evidence.
+- The APK is a Debug artifact, not a Release build or a device-validated stable release.
+
+### Stage-one status after CI #157
+
+- All four Persian Zipformer ASR assets and all three Tiny-Ava TTS assets now have pinned SHA-256 checksums in source.
+- Download resumption, integrity verification, and same-size corruption detection have automated coverage.
+- Real ASR inference, real Tiny-Ava synthesis/playback, Persian speech accuracy/naturalness, latency, peak memory, thermal behavior, long-session stability, and end-to-end Poco X5 Pro operation remain **unverified**. Do not mark Stage One complete until real-model inference and device acceptance tests pass.
+
+### Next actions
+
+1. Build a reproducible real-model inference test path for Persian Zipformer and Tiny-Ava, using the exact pinned assets and checking actual tensor input/output contracts.
+2. Run the required device test on Poco X5 Pro: offline model download, ASR transcription, TTS playback, bilingual routing, barge-in, latency, RAM and thermal behavior.
+3. Only after Stage One passes, proceed to Qwen live conversation and later UI/Release work.
