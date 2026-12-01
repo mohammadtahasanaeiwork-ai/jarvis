@@ -404,3 +404,27 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - Test status: unit tests for the new Persian time/date routes are committed. **No build or tests have yet been observed passing**. The GitHub combined-status endpoint still returned no entries for the inspected head; the local checkout attempt was blocked by DNS/network access. Treat CI as pending/unverified.
 - Device status: no APK was installed or changed. Real Persian TTS voice availability, Android speech recognition, time/date spoken output, Qwen inference, continuous conversation, interruption, RAM/thermal and battery behaviour all still require the Poco X5 Pro.
 - Next action: obtain exact-head CI results and correct any build/test errors; only then proceed to the physical-phone checks. Do not remove the existing app or its data.
+
+
+## 10. Persian speech engine — decision and implementation start (2026-12-01)
+
+- User confirmed the product choices: voice character **Natural**; runtime architecture **Hybrid**.
+- Canonical branch remains `persian-support`; no side repository or development branch created.
+- Live branch before this work was `0b0a73c705531eace64e2e88adc3247899d62666`.
+- Investigated current voice implementation:
+  - Existing Kokoro backend downloads an English-only model (`kokoro-int8-en-v0_19`).
+  - Persian currently routes to Android `SystemVoice(fa-IR)`; if the phone has no Persian voice, it now fails visibly rather than speaking English.
+  - Existing ASR model is English Kroko through sherpa-onnx streaming; Persian is routed to Android `SpeechRecognizer(fa-IR)`.
+  - Existing `Speaker` already has cloud voice support and local fallback boundaries, so a dedicated Persian local backend can be added without replacing the app's voice architecture.
+- Found and fixed a pre-existing Kotlin compile error in `FastActionExecutor.kt`: Android ICU does not expose the imported `PersianCalendar` type as used here. Replaced it with `Calendar.getInstance(TimeZone, ULocale)` and `timeInMillis`.
+  - Fix commit: `b60af3e1330b0c787e6e7e08e72225861f22a898`.
+  - CI run #70 for that source commit: https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46542145020 — was **in progress** at checkpoint writing; inspect final result before relying on it.
+  - Previous CI run #69 for source commit `3d40302dc401c586454a52b3a7e711c05ec36126` failed at `:app:compileDebugKotlin` due to the unresolved `PersianCalendar` import and cascading date-expression errors. Tests/lint did not run in that attempt.
+- Added `docs/PERSIAN_SPEECH_ENGINE.md` in commit `a82748d040bfa0edca5b1859dae460811be531aa`.
+- Technical model evaluation recorded there:
+  - TTS primary candidate: Geode Ava-82M Persian ONNX INT8 (Apache-2.0 voice, separate MIT lexicon, approx. 114 MB model + Persian front-end assets). Must implement its documented 120k lexicon/front-end; raw Persian text cannot be passed directly as Kokoro phonemes. Reported memory/RTF are model-card numbers from Redmi Note 9 Pro, not Poco tests.
+  - TTS comparison candidate: tiny-ava v2 (34.4 MB ONNX, CC-BY-4.0, requires its own G2P/runtime integration).
+  - ASR primary candidate: Persian Zipformer-Transducer INT8 (approx. 110 MB, Apache-2.0, sherpa-onnx OfflineRecognizer). It is utterance-level, not streaming; Jarvis must capture bounded audio and decode off the audio thread. Author-reported WER varies by domain (18.75% Common Voice; 25.73% FLEURS).
+  - Shenava models are retained as ASR benchmark alternatives, not selected blindly.
+- No Persian speech model has yet been integrated, downloaded, or run on Android. Model revisions and SHA-256 values must be pinned before downloader implementation. No target-device speed/quality claim is verified.
+- Next action: confirm CI #70 outcome; pin model revisions/assets/checksums; implement safe model download/install and Persian TTS front-end/backend; then implement bounded-utterance offline Persian ASR and hybrid routing with tests.
