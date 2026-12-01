@@ -475,3 +475,16 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - Updated optional real-engine test setup and recorded the matching Linux x64 native test JAR checksum.
 - **Pending validation:** CI compile, APK packaging, unit tests and lint after the native dependency change. If any regressions appear, fix them or revert the dependency change rather than leaving a broken branch.
 - **Not completed:** Geode Persian frontend/backend integration, Persian Zipformer OfflineRecognizer integration, all remaining model file checksums, and target-device tests. The dependency upgrade alone does not establish Persian speech readiness.
+
+
+## 14. Tiny-Ava Persian frontend foundation — 2026-12-01
+
+- CI run #83 (`46547196197`) passed after the sherpa 2.0.1 native-library path correction: Debug APK build, ABI validation, unit tests and lint all succeeded.
+- Selected Tiny-Ava v2 as the leading Persian neural TTS candidate because its public Android implementation includes a Persian frontend and regression tests; Geode Ava remains secondary because its referenced frontend specification/test vectors were not found in the checked public repository.
+- Added the Tiny-Ava Persian frontend source to Jarvis under `app/src/main/java/com/jarvis/assistant/voice/persian/`: text normalization, 84-symbol phoneme mapping, keyboard single-character pronunciations, Persian/English span splitting and WSOLA time stretching.
+- Added frontend regression tests, an Apache-2.0 source license copy, third-party notices, and an immutable model manifest with exact source commit, model sizes and Git blob SHA-1 identifiers.
+- Source model pin: `mallahyari/tiny-ava@e980a0c3e777c5a05566f32d86349985beef2255`. TTS and G2P asset URLs are fixed to this immutable revision.
+- Frontend/manifest commit: `4cbb25272f7222af7e7b0079403e49bd65c63fc4`; follow-up fix for Kotlin URL interpolation and manifest tests: `e9dd2e67ff82f0a59f407640b4f9bc38b684c4e4`.
+- **Current validation pending:** CI run #85 is testing the frontend source, manifest and URL regression tests.
+- **Not implemented yet:** ONNX Runtime Java adapter, model download and Git-blob verification, Persian TTS playback/Speaker routing, settings download/voice selection UI, Persian offline ASR integration, and Poco X5 Pro audio quality/performance tests.
+- Next: require CI #85 to pass; then implement the Tiny-Ava 24 kHz ONNX inference backend with verified atomic model downloads and connect it to the existing AudioOut/Speaker lifecycle. Preserve Kokoro for English and route Persian spans to Tiny-Ava. After TTS, integrate the pinned Persian Zipformer OfflineRecognizer for speech input.
