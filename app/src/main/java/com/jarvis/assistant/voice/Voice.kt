@@ -27,6 +27,12 @@ class Speaker(context: Context) {
     private var usedTinyAva = false
     private var configurationError: String? = null
 
+    private fun recordConfigurationError(message: String) {
+        configurationError = (listOfNotNull(configurationError, message).filter { it.isNotBlank() })
+            .distinct()
+            .joinToString(" ")
+    }
+
     /** Whether the current speech can report its loudness (everything except Android's voice). */
     @Volatile private var measurable = false
 
@@ -153,7 +159,7 @@ class Speaker(context: Context) {
                     TinyAvaTts.speak(app, span.text, settings.persianSpeaker, settings.voiceSpeed) {
                         val error = TinyAvaTts.lastError
                         if (!error.isNullOrBlank()) {
-                            configurationError = error
+                            recordConfigurationError(error)
                             usedSystem = true
                             measurable = false
                             system.speak(span.text, "fa-IR", next)
@@ -162,7 +168,7 @@ class Speaker(context: Context) {
                         }
                     }
                 } else {
-                    configurationError = app.getString(R.string.persian_voice_not_downloaded)
+                    recordConfigurationError(app.getString(R.string.persian_voice_not_downloaded))
                     usedSystem = true
                     measurable = false
                     system.speak(span.text, "fa-IR", next)
