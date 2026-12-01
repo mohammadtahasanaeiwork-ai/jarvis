@@ -55,6 +55,10 @@ object TinyAvaModel {
 
     fun file(context: Context, asset: Asset): File = File(directory(context), asset.fileName)
 
-    fun isInstalled(context: Context): Boolean =
-        assets.all { asset -> file(context, asset).let { it.isFile && it.length() == asset.sizeBytes } }
+    fun isInstalled(context: Context): Boolean {
+        val dir = directory(context)
+        val marker = File(dir, ".verified")
+        if (!marker.isFile || marker.readText().trim() != SOURCE_REVISION) return false
+        return assets.all { asset -> file(context, asset).let { it.isFile && it.length() == asset.sizeBytes } }
+    }
 }

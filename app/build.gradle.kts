@@ -85,6 +85,7 @@ android {
     }
     packaging {
         jniLibs {
+            pickFirsts += "**/libonnxruntime.so" // sherpa-onnx and the ONNX Runtime Java API share the same 1.28.2 native runtime.
             excludes += "**/x86/*.so" // The speech AAR also contains 32-bit x86.
             useLegacyPackaging = true // compress native libraries: much smaller APK to sideload
         }
@@ -131,6 +132,8 @@ dependencies {
     // Kokoro voice, "Hey Jarvis" and offline speech recognition: the official sherpa-onnx Android build,
     // downloaded on the first build (too big to keep in git).
     implementation(files(sherpaAar).builtBy(fetchSherpaOnnx))
+    // Tiny-Ava Persian TTS uses the Java API over the same ONNX Runtime 1.28.2 native library.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.2")
     implementation("org.apache.commons:commons-compress:1.27.1")
 
     testImplementation("junit:junit:4.13.2")
