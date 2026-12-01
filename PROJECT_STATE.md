@@ -752,12 +752,17 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - Commit `b94a2cc3bf9e8b315d57ab7b20b38b2a14feec48` pins the exact immutable Zipformer `tokens.txt` file with SHA-256 `435f9e09a290c764670044e54c2450670fc2eab50176cd912734fa6f92ab166f`.
 - The tokenizer bytes were checked against the existing Git blob SHA-1 `055891257377d4268ef8373291981802ab815998` before recording the SHA-256. The model manifest, manifest regression test, and `docs/PERSIAN_SPEECH_ENGINE.md` were updated atomically.
 - All four Persian Zipformer assets now use SHA-256 pins; no ASR model asset relies on Git blob SHA-1.
-- CI #154: [run 46709136237](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46709136237), exact SHA `b94a2cc3bf9e8b315d57ab7b20b38b2a14feec48`. Status at checkpoint creation: **in progress**; do not treat the tokenizer-manifest change as CI-verified until this run completes.
+- CI #154: [run 46709136237](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46709136237), exact SHA `b94a2cc3bf9e8b315d57ab7b20b38b2a14feec48`, conclusion **success**.
+  - Debug APK build and ABI validation succeeded.
+  - Exact-run report artifact `test-and-lint-reports`, ID `15521610370`: **297 tests across 55 suites; 0 failures, 0 errors, 0 skipped**.
+  - Android Lint: **3 warnings, 0 errors**; the same three known warnings remain: `OldTargetApi`, `GradleDependency`, and `DataExtractionRules`.
+  - Debug APK artifact `jarvis-debug-apk`, ID `15522370079`, ZIP size 170,819,953 bytes; archive SHA-256 `3eeaff237708a016f4e86eeb82fa25e141c4db13cc7f762d636f620fde14f3b8`.
+  - Native runtime cache was restored and validated; source rebuild was skipped. Independent source rebuild remains established by CI #142.
 - Remaining integrity hardening: compute and pin SHA-256 for the three Tiny-Ava TTS assets. They currently use immutable Git blob SHA-1 pins; do not describe them as SHA-256 verified.
 
 ### Current next actions
 
-1. Confirm CI #154 build, tests, and Lint; inspect the exact-run artifacts and report.
+1. CI #154 is now confirmed successful and its exact-run artifacts are recorded above.
 2. Obtain SHA-256 pins for Tiny-Ava's three ONNX assets, then add a real-model inference test path rather than relying only on mocks and compile-time API tests.
 3. Arrange a safe Poco X5 Pro test for model download, native ASR load/transcription, Tiny-Ava synthesis/playback, bilingual routing, barge-in, latency, RAM and thermal behavior.
 4. Keep Release signing and installation migration separate from Debug validation. Never uninstall, clear data, or overwrite a signer-incompatible installation without a verified backup and migration plan.
