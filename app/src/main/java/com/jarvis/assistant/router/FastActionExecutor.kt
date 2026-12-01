@@ -7,7 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
-import android.icu.util.PersianCalendar
+import android.icu.util.Calendar
 import android.icu.util.ULocale
 import android.media.AudioManager
 import android.net.Uri
@@ -497,7 +497,7 @@ class FastActionExecutor(
         QueryKind.DATE -> {
             val now = Date()
             if (settings.speechLanguage == "fa") {
-                val calendar = PersianCalendar(android.icu.util.TimeZone.getDefault(), ULocale.forLocale(Locale.forLanguageTag("fa-IR"))).apply { time = now }
+                val calendar = Calendar.getInstance(android.icu.util.TimeZone.getDefault(), ULocale.forLocale(Locale.forLanguageTag("fa-IR"))).apply { timeInMillis = now.time }
                 val date = "%04d/%02d/%02d".format(
                     Locale.ROOT,
                     calendar.get(android.icu.util.Calendar.YEAR),
