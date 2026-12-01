@@ -594,3 +594,23 @@ The next agent must inspect the repository before acting; this checkpoint is con
 
 ### Next action
 - Do not infer that the source-level clock or TTS code is the cause of the reported installed-app behaviour. First compare the installed APK build/version with the current branch artifact and use focused device diagnostics for `speechLanguage`, selected voice engine, Tiny-Ava model installation/inference, `Speaker.lastError`, and fast-command routing. Continue source fixes only where a reproducible defect is established. Do not ask the user to uninstall or clear app data.
+
+
+## 19. Persian barge-in VAD implementation — 2026-12-01 (CI pending)
+
+- Application-source commit: `6d569267297d5d2ecfb1f47fe769e16c8a4c7b2d` — `fix: detect Persian speech barge-in with echo cancellation`.
+- Updated:
+  - `app/src/main/java/com/jarvis/assistant/voice/VoiceInput.kt`
+  - `app/src/main/java/com/jarvis/assistant/service/JarvisService.kt`
+  - `app/src/main/java/com/jarvis/assistant/voice/VoiceSessionGate.kt`
+  - `app/src/test/java/com/jarvis/assistant/voice/VoiceSessionGateTest.kt`
+- Root cause: the previous barge-in gate required the bundled English streaming recognizer (`voice.canTranscribe`). Persian utterances were therefore not reliably detectable when only the Persian utterance-level recognizer was available.
+- Added `BargeInVad`: a conservative three-consecutive-frame speech-onset detector with a noise-adaptive threshold. It is used only for Persian when the verified Persian ASR bundle is installed and Android acoustic echo cancellation is available and actually enabled. The existing transcript-comparison/stop-keyword path remains intact.
+- On Persian speech onset, recent microphone pre-roll is retained and passed into the existing Persian ASR capture session after Jarvis stops speaking. This does not create a second microphone owner.
+- Added four unit tests covering consecutive-frame thresholding, quiet-frame reset, adaptive noise threshold and explicit reset.
+- Push CI run #139: [46615001411](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46615001411), exact source commit `6d569267297d5d2ecfb1f47fe769e16c8a4c7b2d`. At the time this checkpoint was written, the workflow was still **in progress** at `Build debug APK`; test/lint results are not yet known. Do not mark this fix CI-verified until the run completes.
+- Status:
+  1. **Implemented; automated tests added; CI pending.** VAD helper and state integration are committed.
+  2. **Device validation pending.** Actual Poco X5 Pro echo cancellation, false-trigger rate, interruption latency, preserved Persian pre-roll and resume-after-reply have not been measured.
+  3. **Not completed.** Full Persian Live conversation, end-to-end ASR/LLM/TTS, and real-device reliability remain outstanding.
+- Next action: verify CI #139 build, unit tests and lint; fix any failure. Then prepare a safe device-test path that does not uninstall or clear data from the currently installed app.
