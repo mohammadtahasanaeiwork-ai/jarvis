@@ -19,7 +19,7 @@ The follow-up cleanup addresses the warning classes at their source:
 - Model downloads use StorageManager allocatable-space checks and allocation, rather than File.usableSpace.
 - Cached sherpa-onnx AARs are SHA-256 verified before Gradle consumes them.
 - Unused resources removed, adaptive launcher resources moved to the non-versioned anydpi folder, and the settings vector path simplified.
-- Outdated AndroidX dependencies updated to the versions recommended by the baseline Lint report.
+- AppCompat 1.8.0, Material 1.14.0 and AndroidX Test Core 1.7.0 updated. Core KTX is pinned at 1.16.0, which matches compileSdk 35; 1.19.1 requires AGP 9.1 and compileSdk 37, so that toolchain migration is deliberately deferred.
 
 ## Deliberate compatibility decision
 
