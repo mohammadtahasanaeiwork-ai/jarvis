@@ -30,23 +30,28 @@ class PersianOfflineAsr(private val context: Context) {
 
     @Volatile private var recognizer: OfflineRecognizer? = null
     @Volatile private var loading = false
+    @Volatile private var unloading = false
+    @Volatile private var loadGeneration = 0
     @Volatile private var released = false
 
-    val canTranscribe: Boolean get() = recognizer != null && !released
+    val canTranscribe: Boolean get() = recognizer != null && !released && !unloading
 
     fun load(onReady: (error: String?) -> Unit = {}) {
+        val generation: Int
         synchronized(loadLock) {
             if (released) {
                 main.post { onReady("Persian speech recognition has been shut down.") }
                 return
             }
-            if (recognizer != null) {
+            if (recognizer != null && !unloading) {
                 main.post { onReady(null) }
                 return
             }
             loadCallbacks += onReady
             if (loading) return
             loading = true
+            unloading = false
+            generation = ++loadGeneration
         }
 
         worker.execute {
@@ -77,68 +82,100 @@ class PersianOfflineAsr(private val context: Context) {
                 )
             }
 
-            val callbacks: List<(String?) -> Unit>
             val loaded = result.getOrNull()
             val error = result.exceptionOrNull()?.let { e ->
                 Log.e(TAG, "Persian offline recognizer failed to load", e)
                 "Persian offline speech recognition couldn't start: ${e.message ?: e.javaClass.simpleName}"
             }
+            val callbacks: List<(String?) -> Unit>
+            val accepted: Boolean
             synchronized(loadLock) {
-                if (!released) recognizer = loaded
-                loading = false
-                callbacks = loadCallbacks.toList()
-                loadCallbacks.clear()
+                accepted = !released && generation == loadGeneration
+                if (accepted) recognizer = loaded
+                if (generation == loadGeneration) loading = false
+                callbacks = if (accepted) loadCallbacks.toList() else emptyList()
+                if (accepted) loadCallbacks.clear()
             }
-            if (released) runCatching { loaded?.release() }
+            if (!accepted) runCatching { loaded?.release() }
             main.post {
-                callbacks.forEach {
-                    it(if (released) "Persian speech recognition has been shut down." else error)
-                }
+                callbacks.forEach { it(error) }
             }
         }
     }
 
     /** Decodes a completed utterance; native inference never runs on the microphone or UI thread. */
     fun transcribe(samples: FloatArray, onResult: (String?) -> Unit) {
-        val asr = recognizer
-        if (released || asr == null || samples.isEmpty()) {
+        if (released || samples.isEmpty()) {
             main.post { onResult(null) }
             return
         }
         worker.execute {
-            val text = runCatching {
-                val stream = asr.createStream()
-                try {
-                    stream.acceptWaveform(samples, PersianAsrModel.SAMPLE_RATE)
-                    asr.decode(stream)
-                    PersianAsrPostProcessor.process(asr.getResult(stream).text)
-                } finally {
-                    stream.release()
-                }
-            }.onFailure { Log.e(TAG, "Persian offline transcription failed", it) }
-                .getOrNull()
-                ?.takeIf { it.isNotBlank() }
+            // Resolve the native handle on the serialized worker, not on the caller thread.
+            // This prevents a queued unload() from releasing a handle already captured by a
+            // transcription task that was enqueued immediately afterwards.
+            val asr = synchronized(loadLock) {
+                recognizer.takeIf { !released && !unloading }
+            }
+            val text = asr?.let { model ->
+                runCatching {
+                    val stream = model.createStream()
+                    try {
+                        stream.acceptWaveform(samples, PersianAsrModel.SAMPLE_RATE)
+                        model.decode(stream)
+                        PersianAsrPostProcessor.process(model.getResult(stream).text)
+                    } finally {
+                        stream.release()
+                    }
+                }.onFailure { Log.e(TAG, "Persian offline transcription failed", it) }
+                    .getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+            }
             main.post { onResult(text) }
         }
     }
 
     /** Release the native model under memory pressure; it is loaded again on the next Persian turn. */
     fun unload() {
-        if (released) return
-        worker.execute {
-            recognizer?.release()
+        val previous: OfflineRecognizer?
+        val callbacks: List<(String?) -> Unit>
+        synchronized(loadLock) {
+            if (released || unloading) return
+            unloading = true
+            loadGeneration++
+            loading = false
+            previous = recognizer
             recognizer = null
+            callbacks = loadCallbacks.toList()
+            loadCallbacks.clear()
+        }
+        // The single-thread worker guarantees any in-flight decode finishes before native release.
+        worker.execute { runCatching { previous?.release() } }
+        if (callbacks.isNotEmpty()) {
+            main.post { callbacks.forEach { it("Persian speech recognition was unloaded.") } }
         }
     }
 
     fun release() {
-        if (released) return
-        released = true
-        worker.execute {
-            recognizer?.release()
+        val previous: OfflineRecognizer?
+        val callbacks: List<(String?) -> Unit>
+        synchronized(loadLock) {
+            if (released) return
+            released = true
+            unloading = true
+            loadGeneration++
+            loading = false
+            previous = recognizer
             recognizer = null
+            callbacks = loadCallbacks.toList()
+            loadCallbacks.clear()
         }
+        worker.execute { runCatching { previous?.release() } }
         worker.shutdown()
+        if (callbacks.isNotEmpty()) {
+            main.post {
+                callbacks.forEach { it("Persian speech recognition has been shut down.") }
+            }
+        }
     }
 
     companion object {
