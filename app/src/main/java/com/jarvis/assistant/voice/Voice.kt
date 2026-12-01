@@ -39,8 +39,15 @@ class Speaker(context: Context) {
 
     /** The last problem with the chosen voice, for Settings. */
     val lastError: String?
-        get() = configurationError ?: if (usedSystem) system.lastLanguageError
-        else if (cloudConfig() != null || settings.voiceEngine in CLOUD_VOICES.map { it.id }) cloud.lastError else Kokoro.lastError
+        get() {
+            val engineError = if (usedSystem) system.lastLanguageError
+            else if (cloudConfig() != null || settings.voiceEngine in CLOUD_VOICES.map { it.id }) cloud.lastError
+            else Kokoro.lastError
+            return listOfNotNull(configurationError, engineError)
+                .filter { it.isNotBlank() }
+                .joinToString(" ")
+                .ifBlank { null }
+        }
 
     fun speak(text: String, onDone: () -> Unit = {}) {
         val config = cloudConfig()
