@@ -234,7 +234,9 @@ object ModelDownloader {
      * model is not replaced until every asset has passed its size and cryptographic hash check.
      */
     fun downloadPersianAsr(context: Context, progress: (Int) -> Unit) {
-        if (PersianAsrModel.isInstalled(context)) {
+        // Size/marker checks are only for UI. Re-hash every asset here so same-size corruption
+        // is repaired instead of leaving the model permanently marked unavailable.
+        if (PersianAsrModel.verifyInstalled(context)) {
             progress(100)
             return
         }
