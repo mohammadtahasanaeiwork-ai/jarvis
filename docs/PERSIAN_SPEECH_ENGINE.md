@@ -118,3 +118,18 @@ The following revisions are immutable source pins discovered from the model file
 - Persian ASR must collect a bounded utterance from the existing microphone path, perform the 16 kHz mono conversion if required, and decode on a worker thread. Never run offline decoding on the AudioRecord thread.
 - Preserve explicit Offline privacy: no Android platform recognizer or cloud route may be used as an invisible fallback.
 - Do not claim Persian offline readiness, and do not request a reinstall, until model integrity, runtime load, automated tests and Poco X5 Pro device tests all pass.
+
+
+## 2026-12-01 — exact sherpa API verification and dependency decision
+
+The tagged source was fetched and compared directly, rather than inferred from current upstream documentation:
+
+- sherpa-onnx **v1.13.8** `Tts.kt` (tag commit `11afbd0`) has `GenerationConfig` fields for silence scale, speed, speaker ID, reference audio/text, steps and extra options. It does **not** expose `phonemeCodepoints` or `tokens`.
+- sherpa-onnx **v2.0.1** `Tts.kt` exposes both `GenerationConfig.phonemeCodepoints` and `GenerationConfig.tokens`, and retains `generateWithConfigAndCallback`. This is the interface required by the Geode Persian front-end.
+- sherpa-onnx **v1.13.8** already has the required utterance-level ASR primitives: `OfflineRecognizer`, transducer config, `createStream()`, `decode()`, `getResult()`, and `OfflineStream.acceptWaveform(samples, sampleRate)`. Therefore the ASR architecture itself did not require a runtime upgrade; the TTS pre-tokenized-input API did.
+- sherpa-onnx **v2.0.1** Android AAR release asset is 47.2 MB and has verified SHA-256 `a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7`.
+- Matching Linux x64 native test JAR release asset has SHA-256 `744330a68a7024d9412f029c23b06f847b8444787c94e5118e0fdaf1b4b2cb3f`.
+
+**Decision:** Jarvis's Android sherpa dependency was upgraded from 1.13.8 to 2.0.1 in commit `108727f82f459a57504885899c3fdc1535e8e52c` on `persian-support`. Gradle verifies the AAR SHA-256 before accepting it. The optional real-engine test setup was updated to use the matching 2.0.1 Linux native runtime.
+
+**Validation status:** This is a dependency/API-enabling change, not Persian speech completion. CI must verify compilation, packaging, unit tests and lint after the upgrade. The model front-end, full model downloader, Persian ASR path and device tests remain incomplete. Do not treat the runtime upgrade alone as proof that Ava or Zipformer loads successfully.
