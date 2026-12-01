@@ -71,6 +71,13 @@ class Speaker(context: Context) {
         usedTinyAva = false
         measurable = false
 
+        // Validate the selected profile before routing by AI mode. An insecure legacy URL
+        // remains a visible configuration error even while Offline mode correctly avoids
+        // contacting the cloud provider.
+        if (savedConfig != null && !Endpoints.secure(savedConfig.baseUrl)) {
+            configurationError = "Update the voice server address to use HTTPS."
+        }
+
         if (settings.aiMode == AiMode.OFFLINE) {
             speakLocally(text, onDone)
         } else if (config != null && Endpoints.secure(config.baseUrl)) {
@@ -78,11 +85,8 @@ class Speaker(context: Context) {
             measurable = true
             cloud.speak(config, text, settings.voiceSpeed, onDone) { speakLocally(text, onDone) }
         } else {
-            when {
-                savedConfig != null && !Endpoints.secure(savedConfig.baseUrl) ->
-                    configurationError = "Update the voice server address to use HTTPS."
-                preset?.needsKey == true && savedConfig?.apiKey.isNullOrBlank() ->
-                    configurationError = "Add an API key to use this cloud voice."
+            if (configurationError == null && preset?.needsKey == true && savedConfig?.apiKey.isNullOrBlank()) {
+                configurationError = "Add an API key to use this cloud voice."
             }
             speakLocally(text, onDone)
         }
