@@ -27,7 +27,7 @@ object TinyAvaModel {
         val gitBlobSha1: String,
     ) {
         val downloadUrl: String
-            get() = "https://raw.githubusercontent.com/\$SOURCE_REPOSITORY/\$SOURCE_REVISION/\$sourcePath"
+            get() = "https://raw.githubusercontent.com/$SOURCE_REPOSITORY/$SOURCE_REVISION/$sourcePath"
     }
 
     val assets: List<Asset> = listOf(
