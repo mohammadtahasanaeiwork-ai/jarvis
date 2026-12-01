@@ -832,3 +832,27 @@ The next agent must inspect the repository before acting; this checkpoint is con
 ### Next action
 
 - Inspect the push workflow triggered by `f781813eb127eb603fb2879ba5c93723cb390625`. Confirm that fixture setup and real Zipformer inference actually ran (not skipped), inspect the dedicated test report and transcription output, and fix any native/model/runtime failures. Only after CI real inference succeeds should the remaining device validation be scheduled. Preserve the existing installed app and its data.
+
+## 27. Real Persian ASR CI storage-probe correction — 2026-12-01
+
+### CI #160 result and exact failure
+
+- CI #160, run `46717834157`, commit `f781813eb127eb603fb2879ba5c93723cb390625`, successfully built and uploaded Debug APK (artifact ID `15526965104`, 170,814,268 bytes; SHA-256 `e47edbc579ddf0f5275002a2802c92d8a89b11dbdd9095bcccee8aa40eb500f6`).
+- Real Persian test fixture setup succeeded: the Linux sherpa-onnx 2.0.1 JNI jar and pinned Persian WAV were downloaded and checksum/size-validated.
+- The real inference test then failed before downloading/loading the ASR model. Exact report: `Not enough free storage for the Persian model. Need at least 143 MB including a safety reserve; 0 MB is available.` Stack points to `ModelDownloader.requireAvailableStorage` / `downloadPersianAsr` under Robolectric. Robolectric's fake `StatFs` returned zero; this is a test-environment storage-probe issue, not evidence of model/native inference failure. The test did not reach model download, recognizer load, or transcription. Dedicated report artifact ID `15526406529` (9,255 bytes; SHA-256 `8f944b5e66c2e1c7eed1202eb25aeaa579aeeb6b7627f6493f0cbbc52be6c0f8`). CI #160 overall failed; Unit tests/Lint were skipped because the opt-in inference task failed.
+
+### Source correction committed
+
+- Commit `9aef142ea6ee91b37d6ba0a5f8a5c924943eea17`, message `test: inject CI storage capacity for real Persian ASR [real-persian-asr]`, modifies `ModelDownloader.downloadPersianAsr` to retain the production StatFs check while providing an internal injectable available-storage probe for deterministic integration tests.
+- `PersianRealEngineTest` now supplies 512 MiB to the storage probe. It still uses the real downloader, real pinned model files, SHA-256 checks, native JNI library, and inference path; only the Robolectric free-space report is substituted. Production app callers continue to use actual `StatFs.availableBytes`.
+- CI #161, run `46718747531`, was triggered by this commit. Its actual model download, native load, transcription, unit-test/lint, and artifact results must be checked before claiming success.
+
+### Current evidence classification
+
+- **Verified:** Native runtime cache restoration/validation; Debug APK build; real ASR test fixtures downloaded and integrity-checked.
+- **Not yet verified:** Persian model download in app storage, SHA validation in the integration run, native recognizer loading, real transcription and expected Persian phrase checks.
+- **Not device-verified:** Poco X5 Pro ASR, TTS audio quality/playback, latency, memory, thermals and end-to-end voice conversation.
+
+### Next action
+
+Inspect CI #161 run `46718747531`. Confirm that the storage-probe failure is resolved and that the integration test reaches the actual Zipformer load/transcription assertions. Download and inspect the dedicated report artifact and extract `PERSIAN_ASR_RESULT` and elapsed time from the test logs/report. If the run passes, continue with real Tiny-Ava TTS validation; then schedule the required Poco X5 Pro device checks. Do not install or uninstall APKs without a data/signature migration plan.
