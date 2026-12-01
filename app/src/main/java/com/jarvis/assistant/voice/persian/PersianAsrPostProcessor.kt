@@ -20,8 +20,8 @@ object PersianAsrPostProcessor {
         Regex("بین\\s+الملل(ی)?") to "بین${ZWNJ}الملل$1",
         Regex("گران\\s+قیمت") to "گران${ZWNJ}قیمت",
         Regex("فوق\\s+العاده") to "فوق${ZWNJ}العاده",
-        Regex("گفت\\s+و\\s+گو") to "گفت${ZWNJ}و${ZWNJ}گو",
-        Regex("جست\\s+و\\s+جو") to "جست${ZWNJ}و${ZWNJ}جو",
+        Regex("گفت\\s+و\\s+گو") to "گفت${ZWNJ}وگو",
+        Regex("جست\\s+و\\s+جو") to "جست${ZWNJ}وجو",
         Regex("پیش\\s+بینی") to "پیش${ZWNJ}بینی",
         Regex("اندازه\\s+گیری") to "اندازه${ZWNJ}گیری",
         Regex("منحصر\\s+به\\s+فرد(ی)?") to "منحصر${ZWNJ}به${ZWNJ}فرد$1",
@@ -43,8 +43,8 @@ object PersianAsrPostProcessor {
         compounds.forEach { (pattern, replacement) -> text = pattern.replace(text, replacement) }
 
         return text
-            .replace(Regex("${ZWNJ}+"), ZWNJ.toString())
             .replace(Regex("\\s*${ZWNJ}\\s*"), ZWNJ.toString())
+            .replace(Regex("${ZWNJ}+"), ZWNJ.toString())
             .replace(Regex("\\s+"), " ")
             .trim()
     }
