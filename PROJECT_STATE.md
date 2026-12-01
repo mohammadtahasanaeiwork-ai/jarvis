@@ -565,3 +565,32 @@ The next agent must inspect the repository before acting; this checkpoint is con
   2. **Implemented, device validation pending:** real ASR model download/install/load/inference; Tiny-Ava TTS real model inference and spoken output; continuous Persian utterance capture and endpointing on device; Persian clock/date commands on device.
   3. **Not completed:** verify Qwen2.5-1.5B real local inference and multi-turn context; Persian barge-in/echo behavior during TTS; end-to-end live Persian conversation; complete RTL/accessibility audit; Poco latency, memory, battery and thermal validation; update/install preservation test.
 - Next engineering step: review the full microphone/voice state machine for lifecycle and barge-in races, add focused automated tests where possible, then prepare a controlled device test path for downloading and validating the pinned ASR and Tiny-Ava models. Do not ask the user to uninstall or clear app data.
+
+
+## 18. Live recovery and source audit — 2026-12-01 (verified from GitHub)
+
+### Canonical branch and version reconciliation
+- Live `persian-support` branch head at audit time: `d265d54a8b83747ba4bf458b683c834cd1c0e71b`.
+- Latest source commit: `fix: prevent cancelled Persian utterances from entering ASR decode`. It invalidates a stale Persian capture before decode and re-checks the session token atomically before accepting the utterance.
+- The supplied `238947fe` checkpoint is a real earlier commit (`238947fe283eb1fff6982de6837d10a01b15a33e)) that makes Persian ASR executor enqueue/release lifecycle race-safe. It is not the current branch head.
+- CI run #138: [46613176847](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46613176847), exact head `d265d54a8b83747ba4bf458b683c834cd1c0e71b`, push event, conclusion **success**. Debug APK build and `testDebugUnitTest lintDebug` succeeded. Cached native runtime outputs were restored; native runtime build step was skipped.
+- Exact-run reports artifact: `test-and-lint-reports`, ID `15467968786`; parsed XML totals: **285 tests across 52 suites, 0 failures, 0 errors, 0 skipped**. Android Lint report: **29 warnings**, CI step successful. Debug APK artifact ID `15469087818` (ZIP size 167,307,821 bytes), not installed on the target phone.
+- Non-blocking workflow warnings include `actions/setup-java@v4` deprecation and Node 20 action-runtime deprecation. These are maintenance work, not test failures.
+- The user-reported CI #129 / 281 tests is now stale relative to the live branch: current verified push run is #138 / 285 tests.
+- The branch API reports `master` at `e4a892a4ff115a442d1aedb943ea901b05a27277`. The development branch is **158 commits ahead and 1 behind master** (diverged); the single master-side commit is documentation-only and has not been merged. Do not merge or alter `master`.
+- Tag `v0.1.5` still points to `205580f187e522530bd5d26ac2140506ada5d30a`; `persian-support` is **98 commits ahead, 0 behind** that tag. The tag is a historical release label, not the current app version. Current Gradle `versionName` remains `0.1.0` and `versionCode` remains `1`.
+
+### Source audit findings
+- `Speaker` routes Persian text to Tiny-Ava when its model is installed; otherwise it attempts Android `fa-IR` TTS. `SystemVoice` explicitly checks `TextToSpeech.setLanguage` and does not speak through an unrelated default voice when Persian is unavailable; it records a visible language error. The Tiny-Ava error path also attempts the explicit `fa-IR` system voice, not English.
+- Persian clock/date commands already have a fast, model-independent route. `Lexicon` normalizes Persian time phrases; `FastCommandRouterTest` covers `ساعت چنده`, `الان ساعت چنده`, `ساعت چند است`, and `ساعت رو بگو`. `FastActionExecutor` reads `Date()` / Android ICU calendar and constructs Persian digits. This proves source/test coverage only, not that the installed APK or microphone path actually reaches the route or that audio is emitted.
+- `VoiceInput` owns a single AudioRecord stream; Persian offline ASR buffers bounded utterances and uses a session gate to reject stale/cancelled turns. English wake-word/streaming recognition remains separate. The code uses Android acoustic echo cancellation when enabled and a speech-vs-echo barge-in recognizer. Real-world false-interruption, echo and power behaviour remain unverified.
+- `app/build.gradle.kts` currently declares `versionName = 0.1.0`, `versionCode = 1`, and the configured three ABIs. Do not change version metadata or create a Release during the active Persian conversation repair.
+- The current `values/strings.xml` is English source and `values-fa/strings.xml` provides Persian translations; `supportsRtl=true` is set. A complete screen-by-screen RTL/accessibility/localization audit has not been performed.
+
+### Status classification
+1. **Implemented with automated coverage:** Persian ASR downloader/manifest/integrity helpers; Persian text normalization; Tiny-Ava frontend/model manifest and backend compile path; Speaker routing and explicit Android Persian TTS language check; Persian fast-clock/date parser; stale Persian ASR session rejection; CI #138 with 285/285 tests and Lint 0 errors.
+2. **Implemented but real-device validation pending:** actual Tiny-Ava download and neural inference; Persian Zipformer download/load/decode; spoken fa-IR fallback/error visibility; clock/date spoken response through the installed APK; continuous listening, echo cancellation and barge-in; Qwen local model download/load/inference; model RAM/thermal/latency on Poco X5 Pro.
+3. **Not completed:** confirm the user's installed APK build SHA/commit; full microphone → Persian ASR → conversation → LLM → Persian TTS flow; sustained multi-turn live conversation; verify interruption/re-listening on device; full RTL/accessibility audit; resource/battery measurements; update-signature/data-preservation test.
+
+### Next action
+- Do not infer that the source-level clock or TTS code is the cause of the reported installed-app behaviour. First compare the installed APK build/version with the current branch artifact and use focused device diagnostics for `speechLanguage`, selected voice engine, Tiny-Ava model installation/inference, `Speaker.lastError`, and fast-command routing. Continue source fixes only where a reproducible defect is established. Do not ask the user to uninstall or clear app data.
