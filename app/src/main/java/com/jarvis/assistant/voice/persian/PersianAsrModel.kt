@@ -10,7 +10,7 @@ object PersianAsrModel {
     const val SOURCE_REVISION = "e3f55d6364899ec4d3d627d7416b8e0168b9cb5b"
     const val SAMPLE_RATE = 16_000
     const val FEATURE_DIM = 80
-    const val NUM_THREADS = 3
+    const val NUM_THREADS = 4
     const val DECODING_METHOD = "modified_beam_search"
     const val MAX_ACTIVE_PATHS = 4
 
