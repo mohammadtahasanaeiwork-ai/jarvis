@@ -295,7 +295,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         if (!asr.canTranscribe) { cancelCommand(); onResult(null); return }
         synchronized(lock) {
             val token = sessionGate.begin()
-            command?.let { old -> synchronized(old) { old.stream.release() } }
+            command?.let(::releaseCommandSession)
             command = null
             val session = PersianCommandSession(token, asr, silenceTimeoutMs, onResult, capturedPhrase)
             session.audio.addAll(afterWake)
