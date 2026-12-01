@@ -93,7 +93,7 @@ class PersianOfflineAsr(private val context: Context) {
             val callbacks: List<(String?) -> Unit>
             val error = result.exceptionOrNull()?.let { e ->
                 Log.e(TAG, "Persian offline recognizer failed to load", e)
-                "Persian offline speech recognition couldn't start: \${e.message ?: e.javaClass.simpleName}"
+                "Persian offline speech recognition couldn't start: ${e.message ?: e.javaClass.simpleName}"
             }
             val loaded = result.getOrNull()
             synchronized(loadLock) {
@@ -104,6 +104,30 @@ class PersianOfflineAsr(private val context: Context) {
             }
             if (released) runCatching { loaded?.release() }
             main.post { callbacks.forEach { it(if (released) "Persian speech recognition has been shut down." else error) } }
+        }
+    }
+
+    /** Decodes an utterance already captured by VoiceInput's always-open 16 kHz microphone path. */
+    fun transcribe(samples: FloatArray, onResult: (String?) -> Unit) {
+        val asr = recognizer
+        if (released || asr == null || samples.isEmpty()) {
+            main.post { onResult(null) }
+            return
+        }
+        worker.execute {
+            val text = runCatching {
+                val stream = asr.createStream()
+                try {
+                    stream.acceptWaveform(samples, PersianAsrModel.SAMPLE_RATE)
+                    asr.decode(stream)
+                    PersianAsrPostProcessor.process(asr.getResult(stream).text)
+                } finally {
+                    stream.release()
+                }
+            }.onFailure { Log.e(TAG, "Persian offline transcription failed", it) }
+                .getOrNull()
+                ?.takeIf { it.isNotBlank() }
+            main.post { onResult(text) }
         }
     }
 
