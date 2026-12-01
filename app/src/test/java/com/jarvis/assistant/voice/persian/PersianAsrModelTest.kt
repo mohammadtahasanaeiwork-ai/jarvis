@@ -36,4 +36,11 @@ class PersianAsrPostProcessorTest {
     fun collapsesDuplicateHalfSpacesAndWhitespace() {
         assertEquals("می‌روم امروز", PersianAsrPostProcessor.process("می  \u200C \u200C روم   امروز"))
     }
+
+    @Test
+    fun stripsTheWakePhraseWithoutDroppingTheCommand() {
+        assertEquals("به مامان زنگ بزن", PersianAsrPostProcessor.stripWakePrefix("جارویس، به مامان زنگ بزن"))
+        assertEquals("باز کن", PersianAsrPostProcessor.stripWakePrefix("Hey Jarvis, باز کن"))
+        assertEquals("باز کن", PersianAsrPostProcessor.stripWakePrefix("Jarvis باز کن", "Jarvis"))
+    }
 }
