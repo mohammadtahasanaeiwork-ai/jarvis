@@ -66,6 +66,7 @@ import com.jarvis.assistant.voice.Kokoro
 import com.jarvis.assistant.ui.MainActivity
 import com.jarvis.assistant.voice.CommandListener
 import com.jarvis.assistant.voice.Speaker
+import com.jarvis.assistant.voice.SpeechRecognitionPolicy
 import com.jarvis.assistant.voice.VoiceInput
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -477,15 +478,15 @@ class JarvisService : Service() {
                     speaker.speak(prompt) { island { if (it.isShowing) it.speakingDone() } }
                 }
             }, 700)
-        } else if ((settings.aiMode == AiMode.OFFLINE && settings.speechLanguage != "fa") || locked) {
+        } else if (!SpeechRecognitionPolicy.allowsPlatformRecognizer(settings.aiMode, locked)) {
             state = State.IDLE
             resumeListening()
-            update("Unlock Jarvis and type your command, or install offline English recognition.")
+            update(if (locked) "Unlock Jarvis and type your command." else getString(R.string.offline_speech_unavailable))
         } else {
             voice.stop() // Google's recognizer needs the microphone
             val heard: (String?) -> Unit = { text -> onHeard(text, followUp) }
             val listenOnline = {
-                if (!locked && (settings.aiMode != AiMode.OFFLINE || settings.speechLanguage == "fa")) google.listen(googleLanguage(), heard) else heard(null)
+                if (SpeechRecognitionPolicy.allowsPlatformRecognizer(settings.aiMode, locked)) google.listen(googleLanguage(), heard) else heard(null)
             }
             if (followUp) listenOnline() else say(wakePrompt(), then = listenOnline)
         }
