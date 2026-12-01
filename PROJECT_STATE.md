@@ -683,7 +683,7 @@ The next agent must inspect the repository before acting; this checkpoint is con
 ### Live source and CI verification
 
 - Canonical branch: `persian-support`.
-- Current application-source head: `7f9ea4b4d5ece645e602f237ad88040f5fdf91cb`.
+- Historical application-source head at CI #149: `7f9ea4b4d5ece645e602f237ad88040f5fdf91cb`; superseded by Sections 23–24 below.
 - Commit `36638f64cea0580f6f4434c46cfdfe08d0d94731`: `fix: reverify Persian speech model integrity before inference`.
 - Commit `7f9ea4b4d5ece645e602f237ad88040f5fdf91cb`: `fix: preflight Persian model storage and verify staged installs`.
 - CI #148: [run 46631609533](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46631609533), exact SHA `36638f64cea0580f6f4434c46cfdfe08d0d94731`, conclusion **success**.
@@ -707,7 +707,7 @@ The next agent must inspect the repository before acting; this checkpoint is con
 
 ### Code changes
 
-- `PersianAsrModel.verifyAsset/verifyInstalled` now verifies the full content of every installed ASR asset before native recognizer initialization. The ONNX model files use pinned SHA-256 values; `tokens.txt` uses its pinned Git blob SHA-1.
+- `PersianAsrModel.verifyAsset/verifyInstalled` verifies every installed ASR asset before native recognizer initialization. As of commit `b94a2cc`, all four Zipformer assets, including `tokens.txt`, use pinned SHA-256 values.
 - `TinyAvaModel.verifyAsset/verifyInstalled` now verifies the full content of all three TTS assets before ONNX sessions are opened. These pinned upstream assets currently use Git blob SHA-1 values, not SHA-256; do not describe them as SHA-256 verified.
 - Both full integrity checks run on their background model-loading workers. The existing fast marker/size checks remain for UI/model-status rendering and are not treated as cryptographic validation.
 - Added tests that mutate files without changing their byte length, proving content-hash checks reject same-size tampering.
@@ -719,9 +719,45 @@ The next agent must inspect the repository before acting; this checkpoint is con
 
 1. **Source implemented and CI-verified:** Persian utterance-level Zipformer ASR path, Tiny-Ava v2 ONNX TTS path, language routing, content-integrity checks before loading, storage preflight, staged install/rollback, and unit coverage.
 2. **Not proven by CI:** actual ONNX inference using the downloaded Persian weights, speech recognition accuracy, naturalness/pronunciation, first-audio latency, sustained multi-turn conversation, barge-in quality, RAM/thermal/battery use on Poco X5 Pro.
-3. **Remaining source-level hardening:** obtain and pin SHA-256 for Tiny-Ava's three model files and the small ASR token file; Tiny-Ava download currently restarts a failed asset rather than resuming it. The current tests do not perform real neural inference.
+3. **Remaining source-level hardening:** obtain and pin SHA-256 for Tiny-Ava's three model files. Tiny-Ava interrupted downloads now resume with HTTP Range (commits `6d912a4` and `2afc929`; CI #151 passed). Current automated tests still do not perform real neural inference.
 4. **Device/release validation remains blocked on safe installation identity:** do not uninstall, clear data, or install this Debug APK over an existing Jarvis installation until the currently installed package's signer and a data-preserving migration/update path are verified.
 
 ### Next action
 
 - Preserve the user's installed app and data. First identify the installed package version and signing certificate without uninstalling or clearing storage; then plan a safe device test using a signer-compatible build. Continue source-level model/hash hardening in parallel. Do not call the Persian speech stage complete until the real Poco X5 Pro inference and end-to-end Persian voice flow pass.
+
+
+## 23. ASR downloader corruption recovery — 2026-12-01
+
+### Source changes and exact CI evidence
+
+- Branch: `persian-support`.
+- Commit `9c2174c4b9de254a62a3fb1bbe562d8bf4339f30`: the Persian ASR downloader now calls `PersianAsrModel.verifyInstalled` before skipping a download. The previous size/marker-only check could accept a same-size corrupted ONNX file and leave the model unrecoverable through the normal download action.
+- Commit `eb26c6c04a4b161d2c0ba565aaa98d4e225ab4e1`: added a same-length corruption regression test.
+- CI #153: [run 46707881771](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46707881771), exact SHA `eb26c6c04a4b161d2c0ba565aaa98d4e225ab4e1`, conclusion **success**.
+  - Debug APK build and ABI validation succeeded.
+  - Exact-run report artifact `test-and-lint-reports`, ID `15520587100`: **297 tests across 55 suites; 0 failures, 0 errors, 0 skipped**.
+  - Android Lint: **3 warnings, 0 errors**. Remaining warnings: `OldTargetApi` (targetSdk 35), `GradleDependency` (core-ktx 1.16.0; detector reports 1.19.1), and `DataExtractionRules` (legacy fullBackupContent declaration).
+  - Debug APK artifact `jarvis-debug-apk`, ID `15519657151`, ZIP size 170,819,927 bytes; archive SHA-256 `db22f50dcc7c4cabf3333f2e05199bac71a2996b84802f2f964ed23bd45f84e0`.
+  - Native runtime cache was restored and validated; source rebuild was skipped. Independent source rebuild remains established by CI #142.
+- CI #152 for the code-only fix commit was cancelled by the subsequent test commit; CI #153 validates both changes together.
+
+### Stage-one boundary
+
+- The downloader's installed-model verification and recovery path are now stronger and CI-verified.
+- This does **not** prove real Persian transcription, native inference, latency, memory, thermal behavior, or microphone behavior on the Poco X5 Pro.
+
+## 24. Persian ASR tokenizer SHA-256 hardening — 2026-12-01
+
+- Commit `b94a2cc3bf9e8b315d57ab7b20b38b2a14feec48` pins the exact immutable Zipformer `tokens.txt` file with SHA-256 `435f9e09a290c764670044e54c2450670fc2eab50176cd912734fa6f92ab166f`.
+- The tokenizer bytes were checked against the existing Git blob SHA-1 `055891257377d4268ef8373291981802ab815998` before recording the SHA-256. The model manifest, manifest regression test, and `docs/PERSIAN_SPEECH_ENGINE.md` were updated atomically.
+- All four Persian Zipformer assets now use SHA-256 pins; no ASR model asset relies on Git blob SHA-1.
+- CI #154: [run 46709136237](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46709136237), exact SHA `b94a2cc3bf9e8b315d57ab7b20b38b2a14feec48`. Status at checkpoint creation: **in progress**; do not treat the tokenizer-manifest change as CI-verified until this run completes.
+- Remaining integrity hardening: compute and pin SHA-256 for the three Tiny-Ava TTS assets. They currently use immutable Git blob SHA-1 pins; do not describe them as SHA-256 verified.
+
+### Current next actions
+
+1. Confirm CI #154 build, tests, and Lint; inspect the exact-run artifacts and report.
+2. Obtain SHA-256 pins for Tiny-Ava's three ONNX assets, then add a real-model inference test path rather than relying only on mocks and compile-time API tests.
+3. Arrange a safe Poco X5 Pro test for model download, native ASR load/transcription, Tiny-Ava synthesis/playback, bilingual routing, barge-in, latency, RAM and thermal behavior.
+4. Keep Release signing and installation migration separate from Debug validation. Never uninstall, clear data, or overwrite a signer-incompatible installation without a verified backup and migration plan.
