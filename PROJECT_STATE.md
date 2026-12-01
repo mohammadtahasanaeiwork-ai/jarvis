@@ -463,3 +463,15 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - Persian Zipformer remains an utterance-level OfflineRecognizer candidate; it must not be inserted into the current English streaming recognizer path. Existing English wake-word detection remains independent.
 - Status classification unchanged: model integration is **not implemented**; no Persian offline speech readiness or Poco X5 Pro performance is claimed.
 - Next action: verify sherpa-onnx 1.13.8 tagged Kotlin API and compare with 2.0.1; obtain hashes for every small text asset; then make a tested dependency decision before implementing either speech backend.
+
+
+## 13. sherpa-onnx runtime upgrade for Persian TTS API — 2026-12-01
+
+- Fetched and compared the exact tagged Kotlin sources:
+  - v1.13.8 `Tts.kt` did not contain `GenerationConfig.tokens` or `phonemeCodepoints`.
+  - v2.0.1 adds both fields and retains `generateWithConfigAndCallback`, which is required for the Ava/Geode Persian phoneme frontend.
+  - v1.13.8 already contained the needed utterance-level `OfflineRecognizer` / `OfflineStream.acceptWaveform` primitives for the planned Persian ASR route.
+- Upgraded the app's pinned sherpa-onnx Android AAR to **2.0.1** in commit `108727f82f459a57504885899c3fdc1535e8e52c`. New AAR SHA-256 is `a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7`; Gradle still verifies the downloaded AAR before build.
+- Updated optional real-engine test setup and recorded the matching Linux x64 native test JAR checksum.
+- **Pending validation:** CI compile, APK packaging, unit tests and lint after the native dependency change. If any regressions appear, fix them or revert the dependency change rather than leaving a broken branch.
+- **Not completed:** Geode Persian frontend/backend integration, Persian Zipformer OfflineRecognizer integration, all remaining model file checksums, and target-device tests. The dependency upgrade alone does not establish Persian speech readiness.
