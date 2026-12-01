@@ -288,4 +288,6 @@
     <string name="local_model_delete_message">This removes the downloaded model and frees its storage. The built-in model will also be turned off.</string>
     <string name="local_model_delete_failed">Could not delete the model files. Try again after the download has stopped.</string>
 
+    <string name="item_persian_speech_title">Persian offline speech recognition</string>
+    <string name="item_persian_speech_sub">Download the 110 MB Persian speech model. Recognition runs on this phone without sending audio to a cloud speech service.</string>
 </resources>
