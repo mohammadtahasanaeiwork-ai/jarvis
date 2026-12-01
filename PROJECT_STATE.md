@@ -900,3 +900,12 @@ Inspect CI #161 run `46718747531`. Confirm that the storage-probe failure is res
 - Debug APK build/ABI validation and ordinary `testDebugUnitTest` + lint passed; artifacts: `jarvis-debug-apk` ID `15525864276`, `test-and-lint-reports` ID `15524739713`, `screenshots` ID `15524594967`.
 - The dedicated real Persian ASR fixture/inference/report steps were **skipped** because the commit did not include the `[real-persian-asr]` gate marker. Therefore CI #163 is a general build/test pass only and does not resolve the transcript-quality failure in #162.
 - This checkpoint was recorded in documentation-only commit `9cdce6141761aa2e3c7806c26c94756b49bc7b68`; the canonical branch head is now this SHA. Application source remains unchanged from `fec25220` (ASR test/runtime source) plus the workflow-only path-ignore commit `fc520676`.
+
+
+## 29. Controlled ASR decoder-thread alignment experiment — 2026-12-01
+
+- Source commit `4687a80fc05b2a96ec86e8f3c388fe010b939dd0`: changed `PersianAsrModel.NUM_THREADS` from 3 to 4, matching the pinned upstream inference script's default `num_threads=4`.
+- Follow-up test commit `baa7019c3eede72ef070e7fae879dd373f808f3b`: added a regression assertion that the configured ASR thread count remains 4. Both commits are on the same canonical `persian-support` branch; no other branch or repository was created.
+- CI #164 for the intermediate source-only commit was cancelled when the follow-up test commit arrived. CI #165 [run 46722312082](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46722312082), exact head SHA `baa7019c3eede72ef070e7fae879dd373f808f3b`, is the active validation run. At checkpoint time it was still `in_progress` during native toolchain setup. Do not start another app-code push while it runs.
+- This is a controlled parity experiment, not yet a confirmed accuracy fix. Keep the reference-based real ASR test unchanged. After #165 finishes, inspect whether the dedicated real-inference steps ran, then compare its exact transcript and elapsed time against CI #162. If the output is still inaccurate, investigate waveform/input scaling and sherpa model/API behavior rather than loosening acceptance assertions.
+- Current branch head at this checkpoint: `baa7019c3eede72ef070e7fae879dd373f808f3b`. This documentation checkpoint itself will be a docs-only commit and is excluded from app CI by the workflow's path filters.
