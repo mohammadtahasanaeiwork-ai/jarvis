@@ -61,6 +61,7 @@ class PersianAsrModelTest {
         assertEquals(80, PersianAsrModel.FEATURE_DIM)
         assertEquals("modified_beam_search", PersianAsrModel.DECODING_METHOD)
         assertEquals(4, PersianAsrModel.MAX_ACTIVE_PATHS)
+        assertEquals(4, PersianAsrModel.NUM_THREADS)
     }
 }
 
