@@ -1142,7 +1142,7 @@ class JarvisService : Service() {
             return
         }
         voice.echoCancellation = settings.interruptByTalking
-        if (settings.speechLanguage == "fa" && PersianAsrModel.isInstalled(this)) {
+        if (settings.voiceEnabled && settings.speechLanguage == "fa" && PersianAsrModel.isInstalled(this)) {
             persianAsr.load { error -> if (error != null && !destroyed) update(error) }
         }
         voice.load { error ->
