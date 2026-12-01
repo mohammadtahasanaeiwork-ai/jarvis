@@ -477,7 +477,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                 val (session, backlog) = synchronized(lock) {
                     val c = command
                     if (c == null && capturing) {
-                        val maxBufferedChunks = if (captureForOfflineAsr) MAX_COMMAND_MS.toInt() / 100 else 50
+                        val maxBufferedChunks = if (captureForOfflineAsr) PERSIAN_MAX_COMMAND_MS.toInt() / 100 else 50
                         if (afterWake.size < maxBufferedChunks) afterWake += samples
                         return@synchronized null to null
                     }
@@ -621,7 +621,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         val quietMs = session.trailingSilenceSamples * 1000L / SAMPLE_RATE
         return (session.speechStarted && quietMs >= PERSIAN_END_OF_SPEECH_MS) ||
             (!session.speechStarted && elapsedMs >= session.silenceTimeoutMs) ||
-            elapsedMs >= MAX_COMMAND_MS
+            elapsedMs >= PERSIAN_MAX_COMMAND_MS
     }
 
     private fun feedCommand(session: CommandSession, samples: FloatArray) {
@@ -711,7 +711,8 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
 
         private fun rms(x: FloatArray) = MicGain.rms(x)
         private const val MAX_COMMAND_MS = 20_000L
-        private const val PERSIAN_END_OF_SPEECH_MS = 2_000L
+        private const val PERSIAN_END_OF_SPEECH_MS = 2_400L
+        private const val PERSIAN_MAX_COMMAND_MS = 30_000L
 
         private val LEADING_YES = Regex("^(?i)yes[,.!?]*\\s+")
 
