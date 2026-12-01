@@ -413,53 +413,6 @@ object ModelDownloader {
         if (asset.sha256 != null) MessageDigest.getInstance("SHA-256")
         else GitBlobSha1.newDigest(asset.sizeBytes)
 
-    private fun downloadVerifiedAsset(
-        asset: TinyAvaModel.Asset,
-        destination: File,
-        progress: (Long) -> Unit,
-    ) {
-        destination.parentFile?.mkdirs()
-        val part = File(destination.parentFile, destination.name + ".part")
-        part.delete()
-        val digest = GitBlobSha1.newDigest(asset.sizeBytes)
-        var downloaded = 0L
-        try {
-            tinyAvaHttp.newCall(Request.Builder().url(asset.downloadUrl).build()).execute().use { response ->
-                if (!response.isSuccessful) throw IOException("Tiny-Ava download failed: HTTP ${response.code}")
-                val body = response.body ?: throw IOException("Tiny-Ava download returned an empty body")
-                val contentLength = body.contentLength()
-                if (contentLength >= 0L && contentLength != asset.sizeBytes) {
-                    throw IOException("Unexpected size for ${asset.fileName}: expected ${asset.sizeBytes}, got $contentLength")
-                }
-                body.byteStream().use { input ->
-                    part.outputStream().buffered().use { output ->
-                        val buffer = ByteArray(64 * 1024)
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            downloaded += count
-                            if (downloaded > asset.sizeBytes) throw IOException("Tiny-Ava asset is larger than expected: ${asset.fileName}")
-                            digest.update(buffer, 0, count)
-                            output.write(buffer, 0, count)
-                            progress(downloaded)
-                        }
-                    }
-                }
-            }
-            if (downloaded != asset.sizeBytes) {
-                throw IOException("Incomplete Tiny-Ava asset ${asset.fileName}: expected ${asset.sizeBytes}, got $downloaded")
-            }
-            val actualHash = GitBlobSha1.toHex(digest.digest())
-            if (actualHash != asset.gitBlobSha1) {
-                throw IOException("Integrity check failed for ${asset.fileName}: Git blob SHA-1 mismatch")
-            }
-            if (!part.renameTo(destination)) throw IOException("Could not finalize ${asset.fileName}")
-        } catch (error: Throwable) {
-            part.delete()
-            throw error
-        }
-    }
-
     private fun download(
         context: Context,
         url: String,
