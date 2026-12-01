@@ -49,6 +49,8 @@ object ModelDownloader {
 
         val totalBytes = TinyAvaModel.assets.sumOf { it.sizeBytes }
         var completedBytes = 0L
+        var backupCreated = false
+        var newModelInstalled = false
         try {
             for (asset in TinyAvaModel.assets) {
                 val destination = File(staging, asset.fileName)
@@ -61,24 +63,23 @@ object ModelDownloader {
 
             File(staging, ".verified").writeText(TinyAvaModel.SOURCE_REVISION)
             backup.deleteRecursively()
-            val hadPrevious = target.exists()
-            if (hadPrevious && !target.renameTo(backup)) {
-                throw IOException("Could not move the previous Tiny-Ava model aside")
+            if (target.exists()) {
+                if (!target.renameTo(backup)) throw IOException("Could not move the previous Tiny-Ava model aside")
+                backupCreated = true
             }
-            if (!staging.renameTo(target)) {
-                if (hadPrevious) backup.renameTo(target)
-                throw IOException("Could not atomically install Tiny-Ava")
-            }
-            backup.deleteRecursively()
+            if (!staging.renameTo(target)) throw IOException("Could not atomically install Tiny-Ava")
+            newModelInstalled = true
             if (!TinyAvaModel.isInstalled(context)) throw IOException("Installed Tiny-Ava files failed final verification")
+
+            if (backupCreated) backup.deleteRecursively()
             progress(100)
         } catch (error: Throwable) {
-            staging.deleteRecursively()
-            if (!target.exists() && backup.exists()) backup.renameTo(target)
+            if (newModelInstalled) target.deleteRecursively()
+            if (backupCreated && backup.exists()) backup.renameTo(target)
             throw error
         } finally {
             staging.deleteRecursively()
-            if (target.exists()) backup.deleteRecursively()
+            if (backup.exists() && target.exists()) backup.deleteRecursively()
         }
     }
 

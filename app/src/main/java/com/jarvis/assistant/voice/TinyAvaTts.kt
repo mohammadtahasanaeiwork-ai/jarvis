@@ -265,7 +265,7 @@ object TinyAvaTts {
             LongBuffer.wrap(attentionMask),
             longArrayOf(1L, attentionMask.size.toLong()),
         )
-        try {
+        return try {
             model.encoder.run(mapOf("input_ids" to encoderInput, "attention_mask" to attentionTensor)).use { encoded ->
                 val hidden = encoded.get("encoder_hidden_states").get() as OnnxTensor
                 val decoderIds = mutableListOf(0L)
@@ -328,7 +328,7 @@ object TinyAvaTts {
         val speedTensor = OnnxTensor.createTensor(model.environment, FloatBuffer.wrap(floatArrayOf(speed)), longArrayOf(1L))
         val pitchShift = OnnxTensor.createTensor(model.environment, FloatBuffer.wrap(floatArrayOf(0f)), longArrayOf(1L))
         val pitchRange = OnnxTensor.createTensor(model.environment, FloatBuffer.wrap(floatArrayOf(1f)), longArrayOf(1L))
-        try {
+        return try {
             model.tts.run(
                 mapOf(
                     "tokens" to tokens,
