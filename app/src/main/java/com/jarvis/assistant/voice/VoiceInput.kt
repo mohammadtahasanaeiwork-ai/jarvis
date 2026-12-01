@@ -268,7 +268,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         val asr = recognizer ?: run { cancelCommand(); onResult(null); return }
         synchronized(lock) {
             val token = sessionGate.begin()
-            command?.stream?.release()
+            command?.let { old -> synchronized(old) { old.stream.release() } }
             persianCommand = null
             command = CommandSession(token, asr.createStream(""), silenceTimeoutMs, onResult, echoToStrip, capturedPhrase).apply {
                 pending.addAll(afterWake)
@@ -295,7 +295,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         if (!asr.canTranscribe) { cancelCommand(); onResult(null); return }
         synchronized(lock) {
             val token = sessionGate.begin()
-            command?.stream?.release()
+            command?.let { old -> synchronized(old) { old.stream.release() } }
             command = null
             val session = PersianCommandSession(token, asr, silenceTimeoutMs, onResult, capturedPhrase)
             session.audio.addAll(afterWake)
@@ -313,7 +313,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     fun cancelCommand() {
         synchronized(lock) {
             sessionGate.cancel()
-            command?.stream?.release()
+            command?.let { old -> synchronized(old) { old.stream.release() } }
             command = null
             persianCommand = null
             capturing = false
@@ -325,7 +325,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
 
     private class CommandSession(val token: Long, val stream: OnlineStream, val silenceTimeoutMs: Long, val onResult: (String?) -> Unit, val echo: Set<String>?, val wakePhrase: String) {
         val pending = ArrayList<FloatArray>()
-        var text = ""
+        @Volatile var text = ""
         var samples = 0L
         var lastChangeAt = 0L
     }
@@ -642,29 +642,39 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     }
 
     private fun feedCommand(session: CommandSession, samples: FloatArray) {
-        val asr = recognizer ?: return
-        session.stream.acceptWaveform(samples, SAMPLE_RATE)
-        while (asr.isReady(session.stream)) asr.decode(session.stream)
-        session.samples += samples.size
-        val text = clean(stripEcho(asr.getResult(session.stream).text, session.echo), session.wakePhrase)
-        if (text != session.text) {
-            synchronized(lock) { session.text = text }
-            session.lastChangeAt = session.samples
+        var completed = false
+        var result: String? = null
+        synchronized(session) {
+            // The AudioRecord thread and cancellation can race. Serialize native stream access and
+            // never feed a stream after its turn has been invalidated/released.
+            if (!sessionGate.isCurrent(session.token)) return
+            val asr = recognizer ?: return
+            session.stream.acceptWaveform(samples, SAMPLE_RATE)
+            while (asr.isReady(session.stream)) asr.decode(session.stream)
+            session.samples += samples.size
+            val text = clean(stripEcho(asr.getResult(session.stream).text, session.echo), session.wakePhrase)
+            if (text != session.text) {
+                session.text = text
+                session.lastChangeAt = session.samples
+            }
+            val ms = { s: Long -> s * 1000 / SAMPLE_RATE }
+            val quietFor = ms(session.samples - session.lastChangeAt)
+            val done = when {
+                text.isEmpty() -> ms(session.samples) >= session.silenceTimeoutMs
+                asr.isEndpoint(session.stream) -> true
+                quietFor >= END_OF_SPEECH_MS -> true
+                earlyAccept?.invoke(text)?.let { quietFor >= it } == true -> true
+                ms(session.samples) >= MAX_COMMAND_MS -> true
+                else -> false
+            }
+            if (done) {
+                session.stream.release()
+                result = text.ifEmpty { null }
+                completed = true
+            }
         }
-        val ms = { s: Long -> s * 1000 / SAMPLE_RATE }
-        val quietFor = ms(session.samples - session.lastChangeAt)
-        val done = when {
-            text.isEmpty() -> ms(session.samples) >= session.silenceTimeoutMs        // nobody spoke
-            asr.isEndpoint(session.stream) -> true                                   // model heard the end
-            quietFor >= END_OF_SPEECH_MS -> true                                     // words stopped changing
-            earlyAccept?.invoke(text)?.let { quietFor >= it } == true -> true        // a short, complete command
-            ms(session.samples) >= MAX_COMMAND_MS -> true
-            else -> false
-        }
-        if (!done) return
+        if (!completed) return
         synchronized(lock) { if (command === session) command = null }
-        session.stream.release()
-        val result = text.ifEmpty { null }
         main.post {
             // Cancellation/new-turn may race the main-thread delivery after native decoding.
             if (sessionGate.isCurrent(session.token)) session.onResult(result)
