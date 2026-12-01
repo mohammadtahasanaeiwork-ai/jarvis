@@ -188,25 +188,26 @@ class CloudVoiceTest {
     }
 
     @Test
-    fun speakerUsesLocalVoiceForLegacyCleartextProfile() {
-        server.enqueue(MockResponse().setResponseCode(500))
+    fun cleartextCloudProfileFailsClosedWhenPersianSystemVoiceIsMissing() {
         val settings = Settings(ctx)
         settings.voiceEngine = "custom"
         settings.saveCloudVoice(CloudVoiceConfig("custom", "", "tts-1", "alloy", server.url("/v1").toString()))
         var done = false
         val speaker = Speaker(ctx)
         speaker.speak("Hello there.") { done = true }
-        waitFor { speaker.lastError != null }
-        assertTrue(speaker.lastError!!, "HTTPS" in speaker.lastError!!)
-        assertEquals(0, server.requestCount)
-        // Android's voice takes over and says the same sentence.
+
+        // The default speech language is Persian. A legacy HTTP endpoint must not be contacted,
+        // and a missing Persian Android voice must not silently speak the sentence in English.
         waitFor { org.robolectric.shadows.ShadowTextToSpeech.getLastTextToSpeechInstance() != null }
         val tts = org.robolectric.shadows.ShadowTextToSpeech.getLastTextToSpeechInstance()!!
         shadowOf(tts).onInitListener.onInit(android.speech.tts.TextToSpeech.SUCCESS)
-        waitFor { shadowOf(tts).lastSpokenText != null }
-        assertEquals("Hello there.", shadowOf(tts).lastSpokenText)
         waitFor { done }
-        assertTrue("finishes once the backup voice is done", done)
+
+        val error = speaker.lastError.orEmpty()
+        assertTrue("cloud configuration problem is visible", "HTTPS" in error)
+        assertTrue("missing Persian voice is also visible", "fa-IR" in error)
+        assertEquals(0, server.requestCount)
+        assertNull(shadowOf(tts).lastSpokenText)
     }
 
     @Test
