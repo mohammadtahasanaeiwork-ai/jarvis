@@ -279,6 +279,15 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         start()
     }
 
+    /** Buffer audio while the Persian native model is loading after a wake event. */
+    fun bufferForPersianAsr() {
+        captureForOfflineAsr = true
+        synchronized(lock) {
+            if (afterWake.isEmpty()) afterWake.addAll(recent)
+            capturing = true
+        }
+    }
+
     /** Uses the existing microphone stream so speech immediately following the wake word is not lost. */
     fun listenForPersianCommand(asr: PersianOfflineAsr, silenceTimeoutMs: Long = 7000, onResult: (String?) -> Unit) {
         if (!asr.canTranscribe) { onResult(null); return }
