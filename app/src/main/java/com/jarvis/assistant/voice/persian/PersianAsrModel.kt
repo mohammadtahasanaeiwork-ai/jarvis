@@ -2,11 +2,9 @@ package com.jarvis.assistant.voice.persian
 
 import android.content.Context
 import java.io.File
+import java.io.FileInputStream
+import java.security.MessageDigest
 
-/**
- * Immutable INT8 Persian Zipformer-Transducer model bundle.
- * ONNX weights are verified by LFS SHA-256; tokens.txt is verified by Git blob SHA-1.
- */
 object PersianAsrModel {
     const val SOURCE_REPOSITORY = "ramin-mahmoodi/persian-zipformer-asr"
     const val SOURCE_REVISION = "e3f55d6364899ec4d3d627d7416b8e0168b9cb5b"
@@ -27,7 +25,6 @@ object PersianAsrModel {
                 "Each Persian ASR asset must declare exactly one integrity hash"
             }
         }
-
         val downloadUrl: String
             get() = "https://huggingface.co/$SOURCE_REPOSITORY/resolve/$SOURCE_REVISION/$fileName"
     }
@@ -40,16 +37,40 @@ object PersianAsrModel {
     )
 
     val totalBytes: Long get() = assets.sumOf { it.sizeBytes }
-
     fun directory(context: Context): File = File(context.filesDir, "persian-asr-zipformer")
     fun file(context: Context, asset: Asset): File = File(directory(context), asset.fileName)
 
+    /** Full integrity check. Call from a worker thread: the encoder alone is over 100 MB. */
+    fun verifyAsset(asset: Asset, file: File): Boolean {
+        if (!file.isFile || file.length() != asset.sizeBytes) return false
+        val actual = if (asset.sha256 != null) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            FileInputStream(file).buffered().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            GitBlobSha1.toHex(digest.digest())
+        } else GitBlobSha1.hash(file)
+        return actual.equals(asset.sha256 ?: asset.gitBlobSha1, ignoreCase = true)
+    }
+
+    /** Fast marker/size check for UI. Not a substitute for verifyInstalled before loading. */
     fun isInstalled(context: Context): Boolean {
         val dir = directory(context)
         val marker = File(dir, ".verified")
         if (!marker.isFile || runCatching { marker.readText().trim() != SOURCE_REVISION }.getOrDefault(true)) return false
-        return assets.all { asset ->
-            file(context, asset).let { it.isFile && it.length() == asset.sizeBytes }
-        }
+        return assets.all { asset -> file(context, asset).let { it.isFile && it.length() == asset.sizeBytes } }
+    }
+
+    /** Re-hashes every file before native inference so post-download corruption is not trusted. */
+    fun verifyInstalled(context: Context): Boolean {
+        val dir = directory(context)
+        val marker = File(dir, ".verified")
+        if (!marker.isFile || runCatching { marker.readText().trim() != SOURCE_REVISION }.getOrDefault(true)) return false
+        return assets.all { asset -> verifyAsset(asset, file(context, asset)) }
     }
 }

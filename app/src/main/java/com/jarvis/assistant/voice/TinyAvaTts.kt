@@ -192,7 +192,9 @@ object TinyAvaTts {
     private fun ensureLoaded(context: Context): Sessions {
         synchronized(modelLock) {
             sessions?.let { return it }
-            if (!TinyAvaModel.isInstalled(context)) throw IOException("Verified Tiny-Ava files are missing")
+            if (!TinyAvaModel.verifyInstalled(context)) {
+                throw IOException("Persian voice model is missing or failed Git blob integrity verification")
+            }
 
             val environment = OrtEnvironment.getEnvironment()
             val options = OrtSession.SessionOptions()

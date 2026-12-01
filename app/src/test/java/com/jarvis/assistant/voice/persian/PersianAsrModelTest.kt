@@ -16,6 +16,42 @@ class PersianAsrModelTest {
     }
 
     @Test
+    fun verifiesSha256AssetContentsAndRejectsCorruption() {
+        val payload = "persian zipformer fixture".toByteArray()
+        val file = java.io.File.createTempFile("asr-", ".fixture")
+        try {
+            file.writeBytes(payload)
+            val digest = java.security.MessageDigest.getInstance("SHA-256").digest(payload)
+                .joinToString("") { "%02x".format(it) }
+            val asset = PersianAsrModel.Asset("fixture", payload.size.toLong(), sha256 = digest)
+            org.junit.Assert.assertTrue(PersianAsrModel.verifyAsset(asset, file))
+            file.appendText("corrupt")
+            org.junit.Assert.assertFalse(PersianAsrModel.verifyAsset(asset, file))
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun verifiesGitBlobTokenContents() {
+        val payload = "token fixture".toByteArray()
+        val file = java.io.File.createTempFile("tokens-", ".fixture")
+        try {
+            file.writeBytes(payload)
+            val asset = PersianAsrModel.Asset(
+                "tokens",
+                payload.size.toLong(),
+                gitBlobSha1 = GitBlobSha1.hash(file),
+            )
+            org.junit.Assert.assertTrue(PersianAsrModel.verifyAsset(asset, file))
+            file.writeText("tampered")
+            org.junit.Assert.assertFalse(PersianAsrModel.verifyAsset(asset, file))
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun matchesThePublishedZipformerInferenceContract() {
         assertEquals(16_000, PersianAsrModel.SAMPLE_RATE)
         assertEquals(80, PersianAsrModel.FEATURE_DIM)
