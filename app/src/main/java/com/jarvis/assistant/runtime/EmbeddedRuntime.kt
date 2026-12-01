@@ -33,7 +33,7 @@ class EmbeddedRuntime private constructor(context: Context) {
 
     private val app = context.applicationContext
     private val settings = Settings(app)
-    private val modelStorage = AndroidModelStorage(app, app.filesDir)
+    private val modelStorage by lazy { AndroidModelStorage(app, app.filesDir) }
     private val lock = Any()
     private val downloadRunning = AtomicBoolean(false)
 
