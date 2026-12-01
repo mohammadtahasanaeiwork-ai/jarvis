@@ -428,3 +428,25 @@ The next agent must inspect the repository before acting; this checkpoint is con
   - Shenava models are retained as ASR benchmark alternatives, not selected blindly.
 - No Persian speech model has yet been integrated, downloaded, or run on Android. Model revisions and SHA-256 values must be pinned before downloader implementation. No target-device speed/quality claim is verified.
 - Next action: confirm CI #70 outcome; pin model revisions/assets/checksums; implement safe model download/install and Persian TTS front-end/backend; then implement bounded-utterance offline Persian ASR and hybrid routing with tests.
+
+
+
+## 11. CI continuation after run #71 — 2026-12-01
+
+- Live canonical branch head verified: `1d4f74ac76b70b1d5eb35f2c269f4b5bf7a1c094` (`persian-support`). This is six commits ahead of `a82748d040bfa0edca5b1859dae460811be531aa`; no other branch or repository was created.
+- The missed CI run #71 is `46542223081` for `a82748d`. Debug APK assembly succeeded, but unit tests failed: **260 tests, 1 failure**. The failing test was `CloudVoiceTest.speakerUsesLocalVoiceForLegacyCleartextProfile` at line 207. Its expectation that an invalid legacy HTTP cloud endpoint should speak through a local fallback conflicted with the Persian fail-closed requirement (no silent fallback to a non-Persian/default voice).
+- Follow-up work updated the test to assert the intended safe behaviour, retained the configuration error alongside the local engine error, and added a policy preventing Android's platform recognizer from being used in explicit Offline mode until a verified local recognizer exists for the selected language. The platform recognizer may transmit audio off-device; Offline mode must not silently cross that privacy boundary.
+- Run #73 (`46543240475`) also failed while the fail-closed regression test was being refined. The subsequent final run #75 is the current exact-head evidence.
+- CI run #75: [46545153784](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46545153784), push event, exact head `1d4f74ac76b70b1d5eb35f2c269f4b5bf7a1c094`, conclusion **success**. Debug APK build and unit-tests/lint step passed; screenshots and reports uploaded. The test report artifact was downloaded and inspected: **261 tests, 0 failures, 0 ignored, 100% success**. Android Lint: **0 errors, 29 warnings**.
+- Exact-head Debug artifact: `jarvis-debug-apk`, artifact ID `15438542058`, ZIP size 167,653,075 bytes; report artifact ID `15438223012`; screenshot artifact ID `15439420433`. Artifacts expire 2026-12-15. This is a Debug build, not a Release APK and not proof of device functionality.
+- Native model runtime build steps were skipped because CI restored cached outputs; no fresh native rebuild is claimed.
+- Source review at this head confirms:
+  - Persian Android TTS still depends on an installed `fa-IR` system voice unless a compatible cloud voice is configured; missing language data now fails visibly instead of speaking English.
+  - Existing bundled Kokoro model is English-only. The selected Geode Ava Persian ONNX voice and its Persian front-end/lexicon have **not** yet been integrated.
+  - Existing bundled sherpa streaming ASR is English Kroko. Persian currently uses Android `SpeechRecognizer(fa-IR)` in Auto/Online mode; explicit Offline mode now refuses that platform route and displays a localized unavailable message. The selected Persian Zipformer OfflineRecognizer has **not** yet been integrated.
+  - `docs/PERSIAN_SPEECH_ENGINE.md` records the Hybrid/ Natural decisions, candidate model limitations, and integration plan. Model revisions/checksums are not yet pinned.
+- Status classification:
+  1. **Implemented with passing automated tests:** current TTS fail-closed regression coverage; Persian language setting and platform-recognizer privacy policy; current branch CI build/tests/lint.
+  2. **Implemented, physical-device verification pending:** Persian clock/date command path; Persian TTS missing-voice reporting; offline recognizer privacy guard.
+  3. **Not completed:** local Persian ASR/TTS model integration; full persistent live conversation/VAD/interruption; real Qwen model inference validation; complete RTL/device audit; Poco X5 Pro performance, battery and thermal testing.
+- Next engineering action: pin immutable revisions and SHA-256 checksums for Geode Ava assets and Persian Zipformer assets, verify the upstream front-end/test vectors, then implement the Persian TTS backend and bounded-utterance OfflineRecognizer behind existing voice interfaces. Do not claim Persian offline readiness or ask the user to reinstall until a verified build and a specific device test are ready.
