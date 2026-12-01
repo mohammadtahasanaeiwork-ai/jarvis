@@ -74,3 +74,47 @@ Decision: primary integration candidate, subject to independent sample validatio
 - Online mode can use cloud services, but a cloud failure does not cause English speech for Persian text.
 - The engine never claims offline readiness until required model files pass integrity checks and load successfully.
 - No model quality or speed claim is considered verified until tested on the target phone.
+
+
+## 2026-12-01 — immutable model assets and runtime compatibility gate
+
+### Candidate asset revisions
+
+The following revisions are immutable source pins discovered from the model file pages. Do not replace them with mutable `main` URLs in the downloader.
+
+**Persian TTS — Geode Ava-82M**
+
+- Repository: `Maximilian228/Geode-TTS-fa`
+- Asset revision: `b4c30e3d44ecd6e592c8b3c82290fd1d31a69578`
+- `model.int8.onnx`: 114 MB; SHA-256 `42421a4ce99b96573f4c3f9b8b991d29b3318da60877b9331c4d80d181d211d0`
+- `voices.bin`: 522 kB; SHA-256 `ff1f46a1b19e1b285289265d774d300e1d87e3e20d43387206fcec512ec70418`
+- `tokens.txt`: 687 bytes; SHA-256 still to be computed from the pinned revision.
+- `lexicon.txt`: 2.56 MB; SHA-256 still to be computed from the pinned revision.
+- Preserve upstream `LICENSE`, `LICENSE-lexicon.txt`, `NOTICE.md` and `CITATIONS.md`; voice and lexicon have distinct license notices.
+- Model card says this export targets sherpa-onnx 2.0.1. It requires the Persian front-end (normalization, lexicon, affix/letter rules and ezafe handling); raw Persian text is not a valid substitute.
+
+**Persian ASR — Zipformer Transducer INT8**
+
+- Repository: `ramin-mahmoodi/persian-zipformer-asr`
+- Immutable model-file revision: `e3f55d6364899ec4d3d627d7416b8e0168b9cb5b`
+- `encoder.int8.onnx`: 114 MB; SHA-256 `08735923618e196bd093b369f6843c8a390a6113a391e7b7095115582fd2cd27`
+- `decoder.int8.onnx`: 1.74 MB; SHA-256 `9d4ad2da0335d86d8638ff026e6b37247d97df940af6ad40bba671af5fd4aa9d`
+- `joiner.int8.onnx`: 399 kB; SHA-256 `a2a4a30585dc53e46afafd03690181107a610f67ff0e29cab460ec16df5cc00b`
+- `tokens.txt`: 13 kB; SHA-256 still to be computed from the pinned revision.
+- The model card's newer post-processing update is separate from the pinned model-weight revision. Do not silently mix files from different revisions.
+- This is an utterance-level OfflineRecognizer model, not a streaming recognizer. Use bounded audio capture and background decoding; retain the existing English wake-word model separately.
+
+### sherpa-onnx compatibility gate
+
+- Jarvis currently pins sherpa-onnx Android AAR **1.13.8**, SHA-256 `633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96`.
+- The Geode Ava model card identifies sherpa-onnx **2.0.1** as its export target.
+- Current upstream Kotlin TTS sources expose pre-tokenized `GenerationConfig.tokens` and `generateWithConfigAndCallback`; however, the exact Kotlin API in Jarvis's pinned 1.13.8 AAR has not yet been verified against the tagged 1.13.8 source. Do not assume that the current upstream API exists in the pinned binary.
+- Before implementing the Ava frontend/backend, verify the exact `Tts.kt` and `OfflineRecognizer.kt` at the sherpa-onnx 1.13.8 tag. If pre-tokenized TTS input is absent, evaluate a controlled AAR upgrade to 2.0.1, including its exact checksum, native ABI packaging, JNI compatibility and all existing speech regression tests. Do not upgrade the dependency based only on the model card.
+- A downloader manifest is **not ready** until SHA-256 values are recorded for every required asset, including the small text files. The hashes above are partial verification, not permission to activate a model.
+
+### Integration boundary
+
+- Persian TTS must transform text into validated phoneme/token sequences before calling sherpa. Keep the existing chunked playback, interruption, callback, audio-focus and unload lifecycle.
+- Persian ASR must collect a bounded utterance from the existing microphone path, perform the 16 kHz mono conversion if required, and decode on a worker thread. Never run offline decoding on the AudioRecord thread.
+- Preserve explicit Offline privacy: no Android platform recognizer or cloud route may be used as an invisible fallback.
+- Do not claim Persian offline readiness, and do not request a reinstall, until model integrity, runtime load, automated tests and Poco X5 Pro device tests all pass.
