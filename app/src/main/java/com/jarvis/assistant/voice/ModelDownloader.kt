@@ -2,6 +2,7 @@ package com.jarvis.assistant.voice
 
 import android.content.Context
 import com.jarvis.assistant.voice.persian.GitBlobSha1
+import com.jarvis.assistant.voice.persian.PersianAsrModel
 import com.jarvis.assistant.voice.persian.TinyAvaModel
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -9,7 +10,10 @@ import org.apache.commons.compress.archivers.ArchiveInputStream
 import org.apache.commons.compress.archivers.tar.TarArchiveInputStream
 import org.apache.commons.compress.compressors.bzip2.BZip2CompressorInputStream
 import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
 import java.io.IOException
+import java.security.MessageDigest
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
 
@@ -88,6 +92,177 @@ object ModelDownloader {
         .readTimeout(120, TimeUnit.SECONDS)
         .callTimeout(0, TimeUnit.MILLISECONDS)
         .build()
+
+    /**
+     * Downloads the pinned Persian Zipformer bundle. Partial .part files are retained after
+     * network errors and resumed with HTTP Range on the next attempt. The previous installed
+     * model is not replaced until every asset has passed its size and cryptographic hash check.
+     */
+    fun downloadPersianAsr(context: Context, progress: (Int) -> Unit) {
+        if (PersianAsrModel.isInstalled(context)) {
+            progress(100)
+            return
+        }
+
+        val target = PersianAsrModel.directory(context)
+        val staging = File(target.parentFile, target.name + ".new")
+        val backup = File(target.parentFile, target.name + ".old")
+        if (!staging.exists() && !staging.mkdirs()) {
+            throw IOException("Could not create Persian ASR staging directory")
+        }
+
+        val totalBytes = PersianAsrModel.totalBytes
+        var completedBytes = 0L
+        for (asset in PersianAsrModel.assets) {
+            val destination = File(staging, asset.fileName)
+            if (verifyPersianAsrAsset(asset, destination)) {
+                completedBytes += asset.sizeBytes
+                progress((completedBytes * 95L / totalBytes).toInt().coerceIn(0, 95))
+                continue
+            }
+            destination.delete()
+            downloadVerifiedPersianAsrAsset(asset, destination, tinyAvaHttp) { currentBytes ->
+                val percent = ((completedBytes + currentBytes) * 95L / totalBytes).toInt()
+                progress(percent.coerceIn(0, 95))
+            }
+            completedBytes += asset.sizeBytes
+        }
+
+        File(staging, ".verified").writeText(PersianAsrModel.SOURCE_REVISION)
+        var backupCreated = false
+        var newModelInstalled = false
+        try {
+            backup.deleteRecursively()
+            if (target.exists()) {
+                if (!target.renameTo(backup)) throw IOException("Could not preserve the previous Persian ASR model")
+                backupCreated = true
+            }
+            if (!staging.renameTo(target)) throw IOException("Could not atomically install the Persian ASR model")
+            newModelInstalled = true
+            if (!PersianAsrModel.isInstalled(context)) {
+                throw IOException("Installed Persian ASR model failed final verification")
+            }
+            if (backupCreated) backup.deleteRecursively()
+            progress(100)
+        } catch (error: Throwable) {
+            if (newModelInstalled) target.deleteRecursively()
+            if (backupCreated && backup.exists()) backup.renameTo(target)
+            throw error
+        } finally {
+            // Keep staging and .part files on download failures so the next attempt can resume.
+            if (backup.exists() && target.exists()) backup.deleteRecursively()
+        }
+    }
+
+    /** Testable HTTP Range downloader; the supplied URL override is used only by local tests. */
+    internal fun downloadVerifiedPersianAsrAsset(
+        asset: PersianAsrModel.Asset,
+        destination: File,
+        client: OkHttpClient = tinyAvaHttp,
+        url: String = asset.downloadUrl,
+        progress: (Long) -> Unit = {},
+    ) {
+        destination.parentFile?.mkdirs()
+        val part = File(destination.parentFile, destination.name + ".part")
+        var offset = part.length()
+        if (offset > asset.sizeBytes) {
+            part.delete()
+            offset = 0L
+        }
+
+        var digest = newPersianAsrDigest(asset)
+        if (offset > 0L) {
+            FileInputStream(part).buffered().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+        }
+
+        val request = Request.Builder().url(url).apply {
+            if (offset > 0L) header("Range", "bytes=$offset-")
+        }.build()
+
+        client.newCall(request).execute().use { response ->
+            val append = offset > 0L && response.code == 206
+            if (append) {
+                val contentRange = response.header("Content-Range").orEmpty()
+                if (!contentRange.startsWith("bytes $offset-")) {
+                    throw IOException("Persian ASR server returned an invalid Content-Range")
+                }
+            } else if (response.code == 200) {
+                // Server ignored Range (or this is the first request): restart cleanly.
+                offset = 0L
+                digest = newPersianAsrDigest(asset)
+            } else {
+                throw IOException("Persian ASR download failed: HTTP ${response.code}")
+            }
+
+            val body = response.body ?: throw IOException("Persian ASR download returned an empty body")
+            val expectedResponseBytes = asset.sizeBytes - offset
+            val contentLength = body.contentLength()
+            if (contentLength >= 0L && contentLength != expectedResponseBytes) {
+                throw IOException("Unexpected response length for ${asset.fileName}")
+            }
+
+            var downloaded = offset
+            FileOutputStream(part, append).use { output ->
+                val input = body.byteStream()
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    downloaded += count
+                    if (downloaded > asset.sizeBytes) {
+                        throw IOException("Persian ASR asset is larger than expected: ${asset.fileName}")
+                    }
+                    digest.update(buffer, 0, count)
+                    output.write(buffer, 0, count)
+                    progress(downloaded)
+                }
+                output.flush()
+                output.fd.sync()
+            }
+
+            if (downloaded != asset.sizeBytes) {
+                throw IOException("Incomplete Persian ASR asset ${asset.fileName}; partial data retained for resume")
+            }
+            val actualHash = GitBlobSha1.toHex(digest.digest())
+            val expectedHash = asset.sha256 ?: asset.gitBlobSha1.orEmpty()
+            if (!actualHash.equals(expectedHash, ignoreCase = true)) {
+                part.delete()
+                throw IOException("Integrity check failed for Persian ASR asset ${asset.fileName}")
+            }
+            destination.delete()
+            if (!part.renameTo(destination)) throw IOException("Could not finalize Persian ASR asset ${asset.fileName}")
+        }
+    }
+
+    internal fun verifyPersianAsrAsset(asset: PersianAsrModel.Asset, file: File): Boolean {
+        if (!file.isFile || file.length() != asset.sizeBytes) return false
+        val actual = if (asset.sha256 != null) {
+            val digest = MessageDigest.getInstance("SHA-256")
+            FileInputStream(file).buffered().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            GitBlobSha1.toHex(digest.digest())
+        } else {
+            GitBlobSha1.hash(file)
+        }
+        return actual.equals(asset.sha256 ?: asset.gitBlobSha1, ignoreCase = true)
+    }
+
+    private fun newPersianAsrDigest(asset: PersianAsrModel.Asset): MessageDigest =
+        if (asset.sha256 != null) MessageDigest.getInstance("SHA-256")
+        else GitBlobSha1.newDigest(asset.sizeBytes)
 
     private fun downloadVerifiedAsset(
         asset: TinyAvaModel.Asset,
