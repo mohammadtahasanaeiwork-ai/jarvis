@@ -67,6 +67,8 @@ import com.jarvis.assistant.ui.MainActivity
 import com.jarvis.assistant.voice.CommandListener
 import com.jarvis.assistant.voice.Speaker
 import com.jarvis.assistant.voice.SpeechRecognitionPolicy
+import com.jarvis.assistant.voice.PersianOfflineAsr
+import com.jarvis.assistant.voice.persian.PersianAsrModel
 import com.jarvis.assistant.voice.VoiceInput
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -91,6 +93,7 @@ class JarvisService : Service() {
     private lateinit var voice: VoiceInput
     /** Fallback when the offline speech model isn't downloaded. */
     private lateinit var google: CommandListener
+    private lateinit var persianAsr: PersianOfflineAsr
 
     // The assistant's brain. Created on first use so starting the service stays cheap.
     private val memoryStore by lazy { MemoryStore.get(this) }
@@ -192,6 +195,7 @@ class JarvisService : Service() {
         voice.onMicProblem = { problem, _ -> onMicProblem(problem) }
         runCatching { setupRuntime() }.onFailure { Log.w(TAG, "runtime setup skipped", it) }
         google = CommandListener(this)
+        persianAsr = PersianOfflineAsr(this)
         privacyPrefs.registerOnSharedPreferenceChangeListener(modeChanged)
         ContextCompat.registerReceiver(this, screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
         createChannel()
@@ -281,6 +285,7 @@ class JarvisService : Service() {
         // Android is short of memory: give back the voice model (about 200 MB). It reloads on the next reply.
         if (level >= TRIM_RUNNING_CRITICAL) {
             Kokoro.unload()
+            persianAsr.unload()
             // The on-device model needs about 1 GB; it starts again by itself when it is next needed.
             runCatching { runtime.stop("low memory") }
         }
@@ -329,6 +334,7 @@ class JarvisService : Service() {
         if (!startFailed) {
             voice.release()
             google.cancel()
+            persianAsr.release()
             speaker.shutdown()
         }
         runtime.onStatus = null
@@ -462,6 +468,25 @@ class JarvisService : Service() {
      */
     private fun listen(promptIfQuiet: Boolean, followUp: Boolean = false, interrupted: Boolean = false) {
         if (!settings.voiceEnabled) { state = State.IDLE; resumeListening(); return }
+        if (settings.speechLanguage == "fa" && PersianAsrModel.isInstalled(this) && !persianAsr.canTranscribe) {
+            state = State.LISTENING_COMMAND
+            update("Loading Persian offline speech recognition…")
+            persianAsr.load { error ->
+                if (destroyed || state != State.LISTENING_COMMAND) return@load
+                if (error == null) listen(promptIfQuiet, followUp, interrupted)
+                else if (SpeechRecognitionPolicy.allowsPlatformRecognizer(settings.aiMode, locked)) {
+                    voice.stop()
+                    val heard: (String?) -> Unit = { text -> onHeard(text, followUp, interrupted) }
+                    val online = { if (SpeechRecognitionPolicy.allowsPlatformRecognizer(settings.aiMode, locked)) google.listen("fa-IR", heard) else heard(null) }
+                    if (followUp) online() else say(wakePrompt(), then = online)
+                } else {
+                    state = State.IDLE
+                    resumeListening()
+                    update(error)
+                }
+            }
+            return
+        }
         state = State.LISTENING_COMMAND
         update("Listening…")
         speaker.warmUp() // load the voice now, so the reply has no delay
@@ -471,13 +496,18 @@ class JarvisService : Service() {
             // Keeps transcribing from the wake word on, so "Hey Jarvis, call mum" works in one breath.
             voice.listenForCommand(if (followUp) FOLLOW_UP_MS else 7000) { text -> onHeard(text, followUp, interrupted) }
             if (promptIfQuiet) main.postDelayed({
-                // Not muted: if the user starts talking over it, nothing is lost (a stray "yes" is stripped).
                 if (state == State.LISTENING_COMMAND && !voice.speechSinceWake && voice.partialText.isEmpty()) {
                     val prompt = wakePrompt()
                     island { it.speaking(prompt) { speaker.level() } }
                     speaker.speak(prompt) { island { if (it.isShowing) it.speakingDone() } }
                 }
             }, 700)
+        } else if (usePersianOfflineAsr) {
+            // The Persian Zipformer is utterance-level, so close the wake-word microphone before
+            // capturing one bounded utterance and decoding it off the main thread.
+            voice.stop()
+            val listenLocal = { persianAsr.listen { text -> onHeard(text, followUp, interrupted) } }
+            if (followUp) listenLocal() else say(wakePrompt(), then = listenLocal)
         } else if (!SpeechRecognitionPolicy.allowsPlatformRecognizer(settings.aiMode, locked)) {
             state = State.IDLE
             resumeListening()
@@ -495,8 +525,9 @@ class JarvisService : Service() {
     /** What Jarvis says when woken and the user has not started speaking: the day's first greeting, otherwise "Yes?". */
     private fun wakePrompt(): String = greeting.takeGreeting() ?: "Yes?"
 
-    /** English uses bundled offline recognition; Hindi/Hinglish and Persian use Android's speech recognizer. */
+    /** English uses the streaming model; Persian uses the local utterance-level Zipformer when installed. */
     private val useOfflineAsr get() = voice.canTranscribe && settings.speechLanguage == "en"
+    private val usePersianOfflineAsr get() = persianAsr.canTranscribe && settings.speechLanguage == "fa"
 
     private fun googleLanguage(): String? = when (settings.speechLanguage) {
         "hi" -> "hi-IN"
@@ -1100,6 +1131,7 @@ class JarvisService : Service() {
         if (!modes.needsMicrophone) {
             voice.stop()
             google.cancel()
+            persianAsr.unload()
             update(if (modes.chatAvailable) "Chat ready. Voice is off." else "All interaction channels are off.")
             return
         }
@@ -1109,6 +1141,9 @@ class JarvisService : Service() {
             return
         }
         voice.echoCancellation = settings.interruptByTalking
+        if (settings.speechLanguage == "fa" && PersianAsrModel.isInstalled(this)) {
+            persianAsr.load { error -> if (error != null && !destroyed) update(error) }
+        }
         voice.load { error ->
             if (destroyed || state != State.IDLE) return@load
             voice.wakeEnabled = settings.wakeWordEnabled
