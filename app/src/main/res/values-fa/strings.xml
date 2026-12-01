@@ -288,4 +288,6 @@
     <string name="local_model_delete_message">فایل مدل حذف و فضای اشغال‌شده آزاد می‌شود. مدل داخلی Jarvis نیز غیرفعال خواهد شد.</string>
     <string name="local_model_delete_failed">حذف فایل‌های مدل انجام نشد. پس از توقف دانلود دوباره تلاش کنید.</string>
 
+    <string name="item_persian_speech_title">تشخیص گفتار فارسی آفلاین</string>
+    <string name="item_persian_speech_sub">مدل فارسی حدود ۱۱۰ مگابایتی را دانلود کنید. تشخیص گفتار روی همین گوشی انجام می‌شود و صدا به سرویس ابری ارسال نمی‌شود.</string>
 </resources>
