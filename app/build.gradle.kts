@@ -72,7 +72,7 @@ android {
                 // ./gradlew testDebugUnitTest -Preal : run the app's voice code on the real sherpa-onnx
                 // engine (Linux build) with real models. See test-native/README.md.
                 val native = rootProject.file("test-native")
-                val lib = native.resolve("sherpa-onnx-v2.0.1-linux-x64-jni/lib").absolutePath
+                val lib = native.resolve("sherpa-onnx-v2.0.1-linux-x64-jni/sherpa-onnx/native/linux-x64").absolutePath
                 it.systemProperty("jarvis.nativeDir", native.absolutePath)
                 it.environment("LD_LIBRARY_PATH", lib)
                 it.systemProperty("java.library.path", lib)
