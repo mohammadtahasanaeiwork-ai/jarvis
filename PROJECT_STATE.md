@@ -642,3 +642,30 @@ The next agent must inspect the repository before acting; this checkpoint is con
   2. **Built but not device-verified:** exact-run Debug APK and Persian barge-in path.
   3. **Still outstanding:** physical Poco validation of AEC availability/activation, false interruption rate, interruption latency, preservation of Persian pre-roll, ASR decode after interruption and resumption; full end-to-end Persian ASR → LLM → TTS; Qwen/Tiny-Ava/Zipformer real inference and performance; Release signing/update compatibility; complete RTL/accessibility and battery/thermal checks.
 - Next action: prepare a safe, non-destructive Poco X5 Pro test of this exact Debug build and capture the installed app/build identity first. Do not uninstall or clear app data. Then validate Persian barge-in and the complete Persian conversation path before moving to Release signing.
+
+
+## 21. CI #142 verified — clean Native Runtime rebuild — 2026-12-01
+
+- Canonical development branch: `persian-support`. CI #142 tested commit `9bc8c86e0be65bb8008963fb33b5e8da98b0ee75` (`ci: fix native runtime ABI lock parsing`).
+- Run: https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46618720796
+- Run ID `46618720796`; build job ID `142542509439`; conclusion **success**.
+- This run proves a real clean native build, not a cache-only restore:
+  - The native runtime cache restore step completed, but the build step ran with `NATIVE_CLEAN_BUILD=true`.
+  - The build script therefore deleted the restored llama.cpp work tree, provenance manifest and all three existing `libllama_server.so` outputs before compiling.
+  - Logs show a fresh clone/checkout of pinned llama.cpp commit `bee23322f1baa3d2dd16b8339bed6aff4a8eb663`, followed by CMake compilation/linking for all three ABIs.
+  - Fresh output sizes: arm64-v8a **11,992,416 bytes**; armeabi-v7a **8,436,008 bytes**; x86_64 **13,585,688 bytes**.
+  - The provenance/ELF validator passed all three outputs. SHA-256 values:
+    - arm64-v8a: `84998fcdb3cfa64e408ca57e2a7cb819871d36628fde00ec968833258c795ba1`
+    - armeabi-v7a: `f359b5a99740b8460c624801da83edd54649c920cd6f53a11a51a820a5079bf8`
+    - x86_64: `21981793086e0ae32fd4ee204e959e4840a4d346dae73591f907a3c684d8cb10`
+  - The validator confirmed ELF class/machine, PIE (ELF DYN), executable bit, SHA-256, pinned source/toolchain provenance, and only the expected system shared libraries (`libc.so`, `libdl.so`, `libm.so`).
+- CI build also succeeded: Debug APK build and ABI packaging validation; unit tests; Android Lint; all artifact uploads.
+- Exact-run reports artifact `test-and-lint-reports`, ID `15472958164`, was downloaded and parsed: **289 tests across 53 suites; 0 failures, 0 errors, 0 skipped**.
+- Exact-run Android Lint report: **29 warnings, 0 errors**. Warning groups include InlinedApi, InternalInsetResource, OldTargetApi, SdCardPath, UnusedAttribute, BatteryLife, GradleDependency, DiscouragedApi, PluralsCandidate, DataExtractionRules, ObsoleteSdkInt, StaticFieldLeak, VectorPath, UnusedResources, UsableSpace, ClickableViewAccessibility and SetTextI18n. These have not yet been individually triaged or fixed; do not suppress them wholesale.
+- Exact-run artifacts (available at checkpoint time; expire 2026-12-15):
+  - Debug APK archive `jarvis-debug-apk`, ID `15473700365`, ZIP size 167,314,382 bytes, ZIP digest `sha256:48196a1559ea453b83a8067c118fe1d222349ffa4a52631ed56a33331de104c4`.
+  - Reports `test-and-lint-reports`, ID `15472958164`, ZIP digest `sha256:e1bdc6ad38222802c3f76862f7b28ec0ea7ec68e3589c777f6f93ce7cdbecac9`.
+  - Screenshots ID `15472568823`, ZIP digest `sha256:7b3277ceb156b49082c53d46067a048c1605c44d7f9bbfaa78430606ddb8ce5f`.
+- Non-blocking warnings remain in the native toolchain (upstream CMake deprecation / compiler warnings) and GitHub Actions Node 20 deprecation notices. The build is green; these are maintenance items, not evidence of failed compilation.
+- This is a **Debug** build. The artifact ZIP digest is not an individual APK checksum. No APK was installed or functionally tested on the Poco X5 Pro in this run. No Release was created and signing/update compatibility remains unverified.
+- **Next engineering action:** triage the 29 Lint warnings from the exact report by source location and severity, fix genuine accessibility, battery, storage and lifecycle defects first, update obsolete dependencies only after compatibility review, and retain explicit suppressions only with documented rationale. Then run CI again and verify the reports. Do not mix this cleanup with release signing or claim device validation.
