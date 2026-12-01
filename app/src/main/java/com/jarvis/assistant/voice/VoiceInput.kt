@@ -465,13 +465,16 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
 
                 val persianSession = synchronized(lock) { persianCommand }
                 if (persianSession != null) {
+                    if (!sessionGate.isCurrent(persianSession.token)) continue
                     if (feedPersianCommand(persianSession, samples, level)) {
-                        synchronized(lock) {
-                            if (persianCommand === persianSession) {
+                        val accepted = synchronized(lock) {
+                            if (persianCommand === persianSession && sessionGate.isCurrent(persianSession.token)) {
                                 persianCommand = null
                                 capturing = false
-                            }
+                                true
+                            } else false
                         }
+                        if (!accepted) continue
                         muted = true
                         val total = persianSession.audio.sumOf { it.size }
                         val utterance = FloatArray(total)
