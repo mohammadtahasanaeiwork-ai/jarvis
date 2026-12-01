@@ -42,7 +42,7 @@ object ModelDownloader {
         download(context, Kokoro.MODEL_URL, Kokoro.modelDir(context), progress, ::openTarBz2)
 
     /**
-     * Downloads the three pinned Tiny-Ava v2 ONNX files, verifies each Git blob SHA-1 and
+     * Downloads the three pinned Tiny-Ava v2 ONNX files, verifies each SHA-256 and
      * byte length, then atomically installs the complete model directory.
      */
     fun downloadTinyAva(context: Context, progress: (Int) -> Unit) {
@@ -132,7 +132,7 @@ object ModelDownloader {
             offset = 0L
         }
 
-        var digest = GitBlobSha1.newDigest(asset.sizeBytes)
+        var digest = MessageDigest.getInstance("SHA-256")
         if (offset > 0L) {
             FileInputStream(part).buffered().use { input ->
                 val buffer = ByteArray(64 * 1024)
@@ -158,7 +158,7 @@ object ModelDownloader {
             } else if (response.code == 200) {
                 // A server that ignores Range requires a clean restart, never an append.
                 offset = 0L
-                digest = GitBlobSha1.newDigest(asset.sizeBytes)
+                digest = MessageDigest.getInstance("SHA-256")
             } else {
                 throw IOException("Tiny-Ava download failed: HTTP ${response.code}")
             }
@@ -193,7 +193,7 @@ object ModelDownloader {
                 throw IOException("Incomplete Tiny-Ava asset ${asset.fileName}; partial data retained for resume")
             }
             val actualHash = GitBlobSha1.toHex(digest.digest())
-            if (!actualHash.equals(asset.gitBlobSha1, ignoreCase = true)) {
+            if (!actualHash.equals(asset.sha256, ignoreCase = true)) {
                 part.delete()
                 throw IOException("Integrity check failed for Tiny-Ava asset ${asset.fileName}")
             }

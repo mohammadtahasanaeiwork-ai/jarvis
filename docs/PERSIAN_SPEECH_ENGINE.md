@@ -150,9 +150,9 @@ Why it is preferred:
 Immutable upstream pin:
 - Repository: `mallahyari/tiny-ava`
 - Commit: `e980a0c3e777c5a05566f32d86349985beef2255`
-- TTS asset `tiny-ava-v2.onnx`: 36,034,045 bytes; Git blob SHA-1 `ae801508cd75ae8dae44c186a0c5c0af0f394e77`.
-- G2P encoder `g2p_encoder.onnx`: 3,459,754 bytes; Git blob SHA-1 `4552ee4941dd67ff3e4adb26e5c47787cd947b21`.
-- G2P decoder `g2p_decoder.onnx`: 5,305,604 bytes; Git blob SHA-1 `29d7ef2f6c8ca944d9ad655625e1d194a3b757a2`.
+- TTS asset `tiny-ava-v2.onnx`: 36,034,045 bytes; SHA-256 `ee49d4f51882cd7acbcd28ce7ace570e47897018d03db410b6b883bcc818bed2`.
+- G2P encoder `g2p_encoder.onnx`: 3,459,754 bytes; SHA-256 `aa22db88525e657f1c1d44ba55ebb1e7e08d8693dcc6a5a22a5c053b518a600f`.
+- G2P decoder `g2p_decoder.onnx`: 5,305,604 bytes; SHA-256 `8d6635098a78d9c3c6af4fb0d01f7b6a5f3d4396fc10b0e61959b384c237a4bc`.
 - Frontend fingerprint from the model config: `33d3291d78b2f29ff5fdde148df7a0732ca8642c1b9da7bc3954e3b62021863d`.
 - The model weights are CC BY 4.0, the Persian G2P model is MIT, the Mana voice data is CC0-1.0, and the Android frontend source is Apache-2.0. See `docs/THIRD_PARTY_NOTICES.md`.
 

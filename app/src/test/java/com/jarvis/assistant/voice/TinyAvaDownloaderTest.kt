@@ -1,6 +1,5 @@
 package com.jarvis.assistant.voice
 
-import com.jarvis.assistant.voice.persian.GitBlobSha1
 import com.jarvis.assistant.voice.persian.TinyAvaModel
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -13,18 +12,19 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
+import java.security.MessageDigest
 
 class TinyAvaDownloaderTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private fun assetFor(payload: ByteArray): TinyAvaModel.Asset {
-        val hashFile = tmp.newFile("tiny-ava-hash-fixture")
-        hashFile.writeBytes(payload)
+        val sha256 = MessageDigest.getInstance("SHA-256").digest(payload)
+            .joinToString("") { "%02x".format(it) }
         return TinyAvaModel.Asset(
             fileName = "fixture.bin",
             sourcePath = "fixture.bin",
             sizeBytes = payload.size.toLong(),
-            gitBlobSha1 = GitBlobSha1.hash(hashFile),
+            sha256 = sha256,
         )
     }
 
