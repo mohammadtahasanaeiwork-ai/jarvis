@@ -71,18 +71,25 @@ android {
             it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
             it.systemProperty("robolectric.dependency.repo.id", "mavenCentral")
             it.maxHeapSize = "3g"
-            if (project.hasProperty("real")) {
-                // ./gradlew testDebugUnitTest -Preal : run the app's voice code on the real sherpa-onnx
-                // engine (Linux build) with real models. See test-native/README.md.
-                val native = rootProject.file("test-native")
-                val lib = native.resolve("sherpa-onnx-v2.0.1-linux-x64-jni/sherpa-onnx/native/linux-x64").absolutePath
+            val native = rootProject.file("test-native")
+            val lib = native.resolve("sherpa-onnx-v2.0.1-linux-x64-jni/sherpa-onnx/native/linux-x64").absolutePath
+            if (project.hasProperty("realPersian")) {
+                // ./gradlew testDebugUnitTest -PrealPersian : real Persian Zipformer inference.
                 it.systemProperty("jarvis.nativeDir", native.absolutePath)
+                it.systemProperty("jarvis.nativeLibDir", lib)
                 it.environment("LD_LIBRARY_PATH", lib)
                 it.systemProperty("java.library.path", lib)
-                it.filter.includeTestsMatching("*RealEngineTest*")
+                it.filter.includeTestsMatching("com.jarvis.assistant.PersianRealEngineTest")
+            } else if (project.hasProperty("real")) {
+                // ./gradlew testDebugUnitTest -Preal : real English voice-engine tests.
+                it.systemProperty("jarvis.nativeDir", native.absolutePath)
+                it.systemProperty("jarvis.nativeLibDir", lib)
+                it.environment("LD_LIBRARY_PATH", lib)
+                it.systemProperty("java.library.path", lib)
+                it.filter.includeTestsMatching("com.jarvis.assistant.RealEngineTest")
             } else {
                 // The normal suite simulates phones where the native engine can't load at all.
-                it.exclude("**/RealEngineTest*")
+                it.exclude("**/*RealEngineTest*")
             }
         }
     }

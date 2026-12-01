@@ -27,3 +27,17 @@ Then run:
 ```bash
 ./gradlew testDebugUnitTest -Preal
 ```
+
+
+## Persian real-model ASR smoke test
+
+This is separate from the default mocked/unit suite. It loads the actual Sherpa-ONNX 2.0.1 Linux JNI runtime, downloads the pinned Persian Zipformer assets through Jarvis's own `ModelDownloader`, and transcribes the upstream Persian `sample.wav` fixture.
+
+From the repository root:
+
+```bash
+bash scripts/setup-real-persian-asr.sh
+./gradlew testDebugUnitTest -PrealPersian
+```
+
+The test downloads about 115 MB of ASR model files on its first run. The setup script pins and verifies the Sherpa JNI archive and sample WAV by SHA-256. CI runs this path only when a push commit message contains `[real-persian-asr]`; ordinary builds do not download the large model or run the native test.

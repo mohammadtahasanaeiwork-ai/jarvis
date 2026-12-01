@@ -193,7 +193,7 @@ object TinyAvaTts {
         synchronized(modelLock) {
             sessions?.let { return it }
             if (!TinyAvaModel.verifyInstalled(context)) {
-                throw IOException("Persian voice model is missing or failed Git blob integrity verification")
+                throw IOException("Persian voice model is missing or failed SHA-256 verification")
             }
 
             val environment = OrtEnvironment.getEnvironment()

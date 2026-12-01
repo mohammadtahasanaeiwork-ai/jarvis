@@ -59,7 +59,7 @@ class PersianOfflineAsr(private val context: Context) {
                 worker.execute {
                     val result = runCatching {
                         if (!PersianAsrModel.verifyInstalled(app)) {
-                            throw IOException("The Persian speech model is missing or failed SHA-256/Git integrity verification.")
+                            throw IOException("The Persian speech model is missing or failed SHA-256 verification.")
                         }
                         val dir = PersianAsrModel.directory(app)
                         OfflineRecognizer(

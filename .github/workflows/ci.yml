@@ -141,6 +141,25 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           retention-days: 14
 
+      - name: Set up real Persian ASR test fixtures
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[real-persian-asr]')
+        run: bash scripts/setup-real-persian-asr.sh
+
+      - name: Run real Persian Zipformer inference
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[real-persian-asr]')
+        run: ./gradlew testDebugUnitTest -PrealPersian
+
+      - name: Upload real Persian ASR test report
+        if: always() && github.event_name == 'push' && contains(github.event.head_commit.message, '[real-persian-asr]')
+        uses: actions/upload-artifact@v6
+        with:
+          name: real-persian-asr-test-report
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Unit tests and lint
         run: ./gradlew testDebugUnitTest lintDebug
 
