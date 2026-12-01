@@ -892,3 +892,11 @@ Inspect CI #161 run `46718747531`. Confirm that the storage-probe failure is res
 - **CI acceptance:** **failed** because transcript quality does not match the pinned sample reference.
 - **Device verified:** none; Poco X5 Pro ASR and end-to-end voice remain untested.
 
+
+
+### Follow-up: CI #163 closed — 2026-12-01
+
+- CI #163 [run 46720955215](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46720955215) completed with conclusion **success** for source SHA `fc520676a78c9c50e8d20d51ba30967e21af5040`.
+- Debug APK build/ABI validation and ordinary `testDebugUnitTest` + lint passed; artifacts: `jarvis-debug-apk` ID `15525864276`, `test-and-lint-reports` ID `15524739713`, `screenshots` ID `15524594967`.
+- The dedicated real Persian ASR fixture/inference/report steps were **skipped** because the commit did not include the `[real-persian-asr]` gate marker. Therefore CI #163 is a general build/test pass only and does not resolve the transcript-quality failure in #162.
+- This checkpoint was recorded in documentation-only commit `9cdce6141761aa2e3c7806c26c94756b49bc7b68`; the canonical branch head is now this SHA. Application source remains unchanged from `fec25220` (ASR test/runtime source) plus the workflow-only path-ignore commit `fc520676`.
