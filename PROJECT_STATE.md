@@ -676,3 +676,52 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - This is a **Debug** build. The artifact ZIP digest is not an individual APK checksum. No APK was installed or functionally tested on the Poco X5 Pro in this run. No Release was created and signing/update compatibility remains unverified.
 - Branch reconciliation after CI #142: `persian-support` is now **5 commits ahead, 0 behind** the tested SHA. Three pre-existing follow-up commits modify the CI/release workflows, Gradle/dependency configuration, manifest/resources and the warning locations listed in `docs/CI_LINT_AUDIT.md`; two subsequent commits update this recovery checkpoint. Current branch head: `21eeff02d8847c8e8138f89a2ab18a8f50be298c`. The CI workflow was upgraded to current action majors and now exposes `workflow_dispatch` input `clean_native` (default false).
 - **Next engineering action:** run CI on the current `persian-support` head with `workflow_dispatch` and `clean_native=true`, then parse its exact test/lint artifacts. This is required to prove the three-commit lint cleanup and new workflow; CI #142 alone cannot prove them. Do not create a release or claim device validation.
+
+
+## 22. Persian model integrity and download preflight — 2026-12-01
+
+### Live source and CI verification
+
+- Canonical branch: `persian-support`.
+- Current application-source head: `7f9ea4b4d5ece645e602f237ad88040f5fdf91cb`.
+- Commit `36638f64cea0580f6f4434c46cfdfe08d0d94731`: `fix: reverify Persian speech model integrity before inference`.
+- Commit `7f9ea4b4d5ece645e602f237ad88040f5fdf91cb`: `fix: preflight Persian model storage and verify staged installs`.
+- CI #148: [run 46631609533](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46631609533), exact SHA `36638f64cea0580f6f4434c46cfdfe08d0d94731`, conclusion **success**.
+  - Debug APK build and ABI check succeeded.
+  - Exact-run report artifact `test-and-lint-reports`, ID `15479489941`: **293 tests across 53 suites; 0 failures, 0 errors, 0 skipped**.
+  - Android Lint: **3 warnings, 0 errors**.
+  - Native llama runtime cache was restored and validated; source rebuild was skipped. The clean source rebuild remains independently established by CI #142.
+- CI #149: [run 46632840655](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46632840655), exact SHA `7f9ea4b4d5ece645e602f237ad88040f5fdf91cb`, conclusion **success**.
+  - Debug APK build and ABI check succeeded.
+  - Exact-run report artifact `test-and-lint-reports`, ID `15478344932`: **294 tests across 53 suites; 0 failures, 0 errors, 0 skipped**.
+  - Android Lint: **3 warnings, 0 errors**.
+  - Native llama runtime cache was restored and validated; source rebuild was skipped.
+- CI #149 Debug APK artifact: `jarvis-debug-apk`, ID `15480761418`, ZIP size 170,812,922 bytes, archive SHA-256 `af31234a26c8b700cefd2fc973c5dd3d760d669bf1745596152dec6d8c280b52`.
+- Extracted APKs from that exact artifact:
+  - ARM64: 35,072,282 bytes; SHA-256 `a95fdbbcc63dc57e2068a3934f69fb36eacaaf341ad953ebf51b9b9e77109a4f`.
+  - ARMv7: 33,053,106 bytes; SHA-256 `0fe767c1a03ac2eeac7203172af98fdb95ba9f8aae77f18c60b099695dd41bec`.
+  - Universal: 71,784,162 bytes; SHA-256 `213681e0b456c1ebc19d09e021377f43cd38682bcb20777d71ca541809ebf566`.
+  - x86_64: 37,476,492 bytes; SHA-256 `d2638a5002022b2b6eae4588768776221a8a81fc435925940aeeb4797e686269`.
+  - ZIP inspection confirmed each split contains only its named ABI and the Universal APK contains arm64-v8a, armeabi-v7a and x86_64.
+- These are **Debug** APKs, not signed Release builds. No APK was installed on the Poco X5 Pro.
+
+### Code changes
+
+- `PersianAsrModel.verifyAsset/verifyInstalled` now verifies the full content of every installed ASR asset before native recognizer initialization. The ONNX model files use pinned SHA-256 values; `tokens.txt` uses its pinned Git blob SHA-1.
+- `TinyAvaModel.verifyAsset/verifyInstalled` now verifies the full content of all three TTS assets before ONNX sessions are opened. These pinned upstream assets currently use Git blob SHA-1 values, not SHA-256; do not describe them as SHA-256 verified.
+- Both full integrity checks run on their background model-loading workers. The existing fast marker/size checks remain for UI/model-status rendering and are not treated as cryptographic validation.
+- Added tests that mutate files without changing their byte length, proving content-hash checks reject same-size tampering.
+- Persian model downloads now check available app-private storage before starting and reserve an additional 32 MiB safety margin.
+- Final staged-install validation now re-hashes all model assets before the previous model backup is discarded; failed verification restores the prior installed directory.
+- Added a unit test for the storage preflight threshold.
+
+### Persian speech stage — current classification
+
+1. **Source implemented and CI-verified:** Persian utterance-level Zipformer ASR path, Tiny-Ava v2 ONNX TTS path, language routing, content-integrity checks before loading, storage preflight, staged install/rollback, and unit coverage.
+2. **Not proven by CI:** actual ONNX inference using the downloaded Persian weights, speech recognition accuracy, naturalness/pronunciation, first-audio latency, sustained multi-turn conversation, barge-in quality, RAM/thermal/battery use on Poco X5 Pro.
+3. **Remaining source-level hardening:** obtain and pin SHA-256 for Tiny-Ava's three model files and the small ASR token file; Tiny-Ava download currently restarts a failed asset rather than resuming it. The current tests do not perform real neural inference.
+4. **Device/release validation remains blocked on safe installation identity:** do not uninstall, clear data, or install this Debug APK over an existing Jarvis installation until the currently installed package's signer and a data-preserving migration/update path are verified.
+
+### Next action
+
+- Preserve the user's installed app and data. First identify the installed package version and signing certificate without uninstalling or clearing storage; then plan a safe device test using a signer-compatible build. Continue source-level model/hash hardening in parallel. Do not call the Persian speech stage complete until the real Poco X5 Pro inference and end-to-end Persian voice flow pass.
