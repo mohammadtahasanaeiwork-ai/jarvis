@@ -72,7 +72,7 @@ android {
                 // ./gradlew testDebugUnitTest -Preal : run the app's voice code on the real sherpa-onnx
                 // engine (Linux build) with real models. See test-native/README.md.
                 val native = rootProject.file("test-native")
-                val lib = native.resolve("sherpa-onnx-v1.13.8-linux-x64-jni/lib").absolutePath
+                val lib = native.resolve("sherpa-onnx-v2.0.1-linux-x64-jni/lib").absolutePath
                 it.systemProperty("jarvis.nativeDir", native.absolutePath)
                 it.environment("LD_LIBRARY_PATH", lib)
                 it.systemProperty("java.library.path", lib)
@@ -97,9 +97,9 @@ android {
     }
 }
 
-val sherpaVersion = "1.13.8"
+val sherpaVersion = "2.0.1"
 val sherpaAar = file("libs/sherpa-onnx-$sherpaVersion.aar")
-val sherpaSha256 = "633c24321e06b1fe79feafa03ea16cbc0f8a286641e2da3559bac91bdb13bd96"
+val sherpaSha256 = "a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7"
 
 val fetchSherpaOnnx by tasks.registering {
     description = "Downloads the sherpa-onnx Android library from its GitHub releases."
