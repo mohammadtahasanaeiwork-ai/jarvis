@@ -1,0 +1,39 @@
+package com.jarvis.assistant.voice.persian
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PersianAsrModelTest {
+    @Test
+    fun pinsEveryRequiredAssetToOneImmutableRevision() {
+        assertEquals(4, PersianAsrModel.assets.size)
+        assertTrue(PersianAsrModel.assets.all { it.downloadUrl.contains(PersianAsrModel.SOURCE_REVISION) })
+        assertEquals(115_757_880L, PersianAsrModel.totalBytes)
+        assertTrue(PersianAsrModel.assets.all { it.sizeBytes > 0L })
+        assertTrue(PersianAsrModel.assets.filter { it.sha256 != null }.all { it.sha256!!.length == 64 })
+        assertTrue(PersianAsrModel.assets.filter { it.gitBlobSha1 != null }.all { it.gitBlobSha1!!.length == 40 })
+    }
+
+    @Test
+    fun matchesThePublishedZipformerInferenceContract() {
+        assertEquals(16_000, PersianAsrModel.SAMPLE_RATE)
+        assertEquals(80, PersianAsrModel.FEATURE_DIM)
+        assertEquals("modified_beam_search", PersianAsrModel.DECODING_METHOD)
+        assertEquals(4, PersianAsrModel.MAX_ACTIVE_PATHS)
+    }
+}
+
+class PersianAsrPostProcessorTest {
+    @Test
+    fun restoresPersianHalfSpacesAndArabicCharacterVariants() {
+        assertEquals("می‌خواهم کتاب‌ها را ببینم", PersianAsrPostProcessor.process("مي خواهم كتاب ها را ببينم"))
+        assertEquals("گران‌قیمت و فوق‌العاده", PersianAsrPostProcessor.process("گران قیمت و فوق العاده"))
+        assertEquals("پیش‌بینی و گفت‌وگو", PersianAsrPostProcessor.process("پیش بینی و گفت و گو"))
+    }
+
+    @Test
+    fun collapsesDuplicateHalfSpacesAndWhitespace() {
+        assertEquals("می‌روم امروز", PersianAsrPostProcessor.process("می  \u200C \u200C روم   امروز"))
+    }
+}
