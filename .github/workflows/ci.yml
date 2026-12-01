@@ -8,12 +8,15 @@ on:
       - 'FUTURE_IDEAS.md'
   pull_request:
   workflow_dispatch:
+    inputs:
+      clean_native:
+        description: Rebuild all llama.cpp Android runtimes from source without restoring native cache
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
-
-env:
-  LLAMA_CPP_REF: b12099
 
 # A newer push to the same branch replaces a build that is still running.
 concurrency:
@@ -23,7 +26,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -31,6 +34,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install pinned Android native toolchain
+        run: |
+          set -euo pipefail
+          sdkmanager --install "ndk;27.2.12479018" "cmake;3.31.6"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "CMAKE_EXECUTABLE=$ANDROID_HOME/cmake/3.31.6/bin/cmake" >> "$GITHUB_ENV"
+          echo "LLVM_READELF=$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" >> "$GITHUB_ENV"
 
       - uses: gradle/actions/setup-gradle@v4
 
@@ -48,24 +61,44 @@ jobs:
           path: app/libs/*.aar
           key: sherpa-onnx-${{ hashFiles('app/build.gradle.kts') }}
 
-      - name: Restore on-device model runtimes
+      - name: Restore native runtime cache
         id: llama-cache
+        if: inputs.clean_native != true
         uses: actions/cache/restore@v4
         with:
-          path: app/src/main/jniLibs/*/libllama_server.so
-          key: llama-server-three-abis-${{ env.LLAMA_CPP_REF }}-${{ hashFiles('scripts/build-llama-android.sh') }}
+          path: |
+            app/src/main/jniLibs/*/libllama_server.so
+            build/native-runtime-manifest.json
+          key: native-runtime-v3-${{ runner.os }}-${{ hashFiles('scripts/native-runtime.lock', 'scripts/build-llama-android.sh', 'scripts/check-native-runtimes.py', 'app/build.gradle.kts') }}-run-${{ github.run_id }}
+          restore-keys: |
+            native-runtime-v3-${{ runner.os }}-${{ hashFiles('scripts/native-runtime.lock', 'scripts/build-llama-android.sh', 'scripts/check-native-runtimes.py', 'app/build.gradle.kts') }}-
 
-      - name: Build on-device model runtimes
+      - name: Validate restored native runtime cache
+        id: native-cache-validation
+        if: steps.llama-cache.outputs.cache-matched-key != '' && inputs.clean_native != true
+        continue-on-error: true
+        run: python3 scripts/check-native-runtimes.py
+
+      - name: Build on-device model runtimes from source
         id: llama-build
-        if: steps.llama-cache.outputs.cache-hit != 'true'
+        if: inputs.clean_native == true || steps.llama-cache.outputs.cache-matched-key == '' || steps.native-cache-validation.outcome == 'failure'
+        env:
+          NATIVE_CLEAN_BUILD: 'true'
         run: bash scripts/build-llama-android.sh
 
-      - name: Cache completed native builds
-        if: steps.llama-build.outcome == 'success'
+      - name: Validate native runtime outputs
+        id: native-validation
+        if: always() && (steps.llama-build.outcome == 'success' || steps.llama-build.outcome == 'skipped')
+        run: python3 scripts/check-native-runtimes.py
+
+      - name: Cache verified native runtimes
+        if: steps.native-validation.outcome == 'success' && steps.llama-build.outcome == 'success'
         uses: actions/cache/save@v4
         with:
-          path: app/src/main/jniLibs/*/libllama_server.so
-          key: ${{ steps.llama-cache.outputs.cache-primary-key }}
+          path: |
+            app/src/main/jniLibs/*/libllama_server.so
+            build/native-runtime-manifest.json
+          key: native-runtime-v3-${{ runner.os }}-${{ hashFiles('scripts/native-runtime.lock', 'scripts/build-llama-android.sh', 'scripts/check-native-runtimes.py', 'app/build.gradle.kts') }}-run-${{ github.run_id }}
 
       # The APK is built and uploaded first, so a failing test or lint rule never hides an installable build.
       # The tests and lint still run below and still turn the workflow red when they fail.
@@ -84,7 +117,11 @@ jobs:
         run: ./gradlew testDebugUnitTest lintDebug
 
       - name: Upload test and lint reports
-        uses: actions/upload-artifact@v4
+        run: |
+          true
+        if: always()
+
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: test-and-lint-reports

@@ -1,0 +1,9 @@
+# Pinned inputs for the Android llama.cpp runtime. Bump NATIVE_CACHE_SCHEMA when changing
+# output layout or validation semantics, even if the compiler inputs remain unchanged.
+NATIVE_CACHE_SCHEMA=3
+LLAMA_CPP_COMMIT=bee23322f1baa3d2dd16b8339bed6aff4a8eb663
+ANDROID_NDK_VERSION=27.2.12479018
+CMAKE_VERSION=3.31.6
+ANDROID_API=26
+ABIS=arm64-v8a armeabi-v7a x86_64
+LLAMA_ARM_ARCH=armv8.2-a+dotprod+fp16

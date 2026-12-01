@@ -15,13 +15,12 @@ permissions:
   contents: write
 
 env:
-  LLAMA_CPP_REF: b12099
   RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}
 
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - name: Require release signing
         env:
@@ -43,7 +42,25 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - uses: android-actions/setup-android@v3
+
+      - name: Install pinned Android native toolchain
+        run: |
+          set -euo pipefail
+          sdkmanager --install "ndk;27.2.12479018" "cmake;3.31.6"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "CMAKE_EXECUTABLE=$ANDROID_HOME/cmake/3.31.6/bin/cmake" >> "$GITHUB_ENV"
+          echo "LLVM_READELF=$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf" >> "$GITHUB_ENV"
+
       - uses: gradle/actions/setup-gradle@v4
+
+      - name: Clean build all on-device model runtimes from pinned source
+        env:
+          NATIVE_CLEAN_BUILD: 'true'
+        run: bash scripts/build-llama-android.sh
+
+      - name: Verify native runtime provenance, ABI and ELF dependencies
+        run: python3 scripts/check-native-runtimes.py
 
       - name: Cache Robolectric runtime jars
         uses: actions/cache@v4
@@ -53,30 +70,9 @@ jobs:
           restore-keys: |
             robolectric-sdk-${{ runner.os }}-
 
-      - name: Restore on-device model runtimes
-        id: llama-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: app/src/main/jniLibs/*/libllama_server.so
-          key: llama-server-three-abis-${{ env.LLAMA_CPP_REF }}-${{ hashFiles('scripts/build-llama-android.sh') }}
-
-      - name: Build on-device model runtimes
-        id: llama-build
-        if: steps.llama-cache.outputs.cache-hit != 'true'
-        run: bash scripts/build-llama-android.sh
-
-      - name: Cache completed native builds
-        if: steps.llama-build.outcome == 'success'
-        uses: actions/cache/save@v4
-        with:
-          path: app/src/main/jniLibs/*/libllama_server.so
-          key: ${{ steps.llama-cache.outputs.cache-primary-key }}
-
       - name: Run tests and lint
         run: |
           set -euo pipefail
-          # Robolectric downloads Android framework jars at test runtime (outside Gradle's cache).
-          # Retry transient Maven/network failures; genuine test failures remain failures.
           for attempt in 1 2 3; do
             if ./gradlew testDebugUnitTest lintDebug; then
               exit 0
