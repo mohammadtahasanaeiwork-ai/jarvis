@@ -268,7 +268,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         val asr = recognizer ?: run { cancelCommand(); onResult(null); return }
         synchronized(lock) {
             val token = sessionGate.begin()
-            command?.let { old -> synchronized(old) { old.stream.release() } }
+            command?.let(::releaseCommandSession)
             persianCommand = null
             command = CommandSession(token, asr.createStream(""), silenceTimeoutMs, onResult, echoToStrip, capturedPhrase).apply {
                 pending.addAll(afterWake)
@@ -328,6 +328,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         @Volatile var text = ""
         var samples = 0L
         var lastChangeAt = 0L
+        var released = false // guarded by this session's monitor
     }
 
     private class PersianCommandSession(
@@ -641,6 +642,15 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             elapsedMs >= PERSIAN_MAX_COMMAND_MS
     }
 
+    private fun releaseCommandSession(session: CommandSession) {
+        synchronized(session) {
+            if (!session.released) {
+                session.stream.release()
+                session.released = true
+            }
+        }
+    }
+
     private fun feedCommand(session: CommandSession, samples: FloatArray) {
         var completed = false
         var result: String? = null
@@ -668,7 +678,10 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                 else -> false
             }
             if (done) {
-                session.stream.release()
+                if (!session.released) {
+                    session.stream.release()
+                    session.released = true
+                }
                 result = text.ifEmpty { null }
                 completed = true
             }
