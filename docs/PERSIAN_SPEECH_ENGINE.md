@@ -156,6 +156,6 @@ Immutable upstream pin:
 - Frontend fingerprint from the model config: `33d3291d78b2f29ff5fdde148df7a0732ca8642c1b9da7bc3954e3b62021863d`.
 - The model weights are CC BY 4.0, the Persian G2P model is MIT, the Mana voice data is CC0-1.0, and the Android frontend source is Apache-2.0. See `docs/THIRD_PARTY_NOTICES.md`.
 
-The model's reference Android app uses ONNX Runtime 1.20.0. Jarvis currently has sherpa-onnx 2.0.1, built against ONNX Runtime 1.28.2; the planned Jarvis adapter must use a matching ONNX Runtime Java API and verify duplicate native-library packaging before enabling inference.
+The model's reference Android app uses ONNX Runtime 1.20.0. Maven Central does not publish an Android Java API artifact at 1.28.2; the nearest published patch-line artifact is 1.28.0. Jarvis therefore uses the 1.28.0 Java API while packaging sherpa-onnx 2.0.1's 1.28.2 native `libonnxruntime.so` via an explicit pick-first rule. This patch-level JNI/C-API compatibility must be verified by real model inference before enabling the voice by default.
 
 **This milestone adds the tested Persian frontend source and immutable model manifest only.** The ONNX runtime adapter, verified model downloader, Speaker routing, settings UI, model inference, and Poco X5 Pro performance tests remain pending. Geode Ava remains a secondary candidate until its frontend rules and vectors are independently available and verified.

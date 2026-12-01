@@ -132,8 +132,8 @@ dependencies {
     // Kokoro voice, "Hey Jarvis" and offline speech recognition: the official sherpa-onnx Android build,
     // downloaded on the first build (too big to keep in git).
     implementation(files(sherpaAar).builtBy(fetchSherpaOnnx))
-    // Tiny-Ava Persian TTS uses the Java API over the same ONNX Runtime 1.28.2 native library.
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.2")
+    // Tiny-Ava Persian TTS uses the published 1.28.0 Java API; packaging prefers sherpa 2.0.1's ONNX Runtime 1.28.2 native library.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.28.0")
     implementation("org.apache.commons:commons-compress:1.27.1")
 
     testImplementation("junit:junit:4.13.2")
