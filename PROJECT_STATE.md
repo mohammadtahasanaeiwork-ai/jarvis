@@ -450,3 +450,16 @@ The next agent must inspect the repository before acting; this checkpoint is con
   2. **Implemented, physical-device verification pending:** Persian clock/date command path; Persian TTS missing-voice reporting; offline recognizer privacy guard.
   3. **Not completed:** local Persian ASR/TTS model integration; full persistent live conversation/VAD/interruption; real Qwen model inference validation; complete RTL/device audit; Poco X5 Pro performance, battery and thermal testing.
 - Next engineering action: pin immutable revisions and SHA-256 checksums for Geode Ava assets and Persian Zipformer assets, verify the upstream front-end/test vectors, then implement the Persian TTS backend and bounded-utterance OfflineRecognizer behind existing voice interfaces. Do not claim Persian offline readiness or ask the user to reinstall until a verified build and a specific device test are ready.
+
+
+## 12. Persian model pinning and sherpa compatibility gate — 2026-12-01
+
+- Added a technical compatibility and asset-pinning section to `docs/PERSIAN_SPEECH_ENGINE.md`.
+- Identified immutable candidate asset revisions:
+  - Geode Ava-82M TTS: `b4c30e3d44ecd6e592c8b3c82290fd1d31a69578`.
+  - Persian Zipformer INT8 ASR model assets: `e3f55d6364899ec4d3d627d7416b8e0168b9cb5b`.
+- Verified SHA-256 values for the Ava INT8 ONNX and voice table, plus the Zipformer INT8 encoder, decoder and joiner. SHA-256 values for the required small text assets (`tokens.txt` and Persian TTS `lexicon.txt`) remain outstanding; no complete downloader manifest is claimed.
+- Important runtime mismatch/gate: Jarvis pins sherpa-onnx Android AAR 1.13.8 (SHA-256 recorded in Gradle), while the Ava model card identifies sherpa-onnx 2.0.1 as its export target. Current upstream Kotlin TTS sources expose pre-tokenized `GenerationConfig.tokens`, but exact API compatibility with the pinned 1.13.8 AAR has not been proven. Do not wire the model or upgrade the native AAR until the exact tagged API and binary compatibility are verified.
+- Persian Zipformer remains an utterance-level OfflineRecognizer candidate; it must not be inserted into the current English streaming recognizer path. Existing English wake-word detection remains independent.
+- Status classification unchanged: model integration is **not implemented**; no Persian offline speech readiness or Poco X5 Pro performance is claimed.
+- Next action: verify sherpa-onnx 1.13.8 tagged Kotlin API and compare with 2.0.1; obtain hashes for every small text asset; then make a tested dependency decision before implementing either speech backend.
