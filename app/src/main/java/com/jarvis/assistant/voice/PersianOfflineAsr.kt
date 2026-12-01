@@ -95,12 +95,14 @@ class PersianOfflineAsr(private val context: Context) {
                 Log.e(TAG, "Persian offline recognizer failed to load", e)
                 "Persian offline speech recognition couldn't start: \${e.message ?: e.javaClass.simpleName}"
             }
+            val loaded = result.getOrNull()
             synchronized(loadLock) {
-                if (!released) recognizer = result.getOrNull()
+                if (!released) recognizer = loaded
                 loading = false
                 callbacks = loadCallbacks.toList()
                 loadCallbacks.clear()
             }
+            if (released) runCatching { loaded?.release() }
             main.post { callbacks.forEach { it(if (released) "Persian speech recognition has been shut down." else error) } }
         }
     }
@@ -131,6 +133,7 @@ class PersianOfflineAsr(private val context: Context) {
     }
 
     fun unload() {
+        if (released) return
         cancel()
         worker.execute {
             recognizer?.release()
@@ -139,6 +142,7 @@ class PersianOfflineAsr(private val context: Context) {
     }
 
     fun release() {
+        if (released) return
         released = true
         cancel()
         worker.execute {
