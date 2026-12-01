@@ -1,5 +1,7 @@
 package com.jarvis.assistant.runtime
 
+import android.content.Context
+import android.os.storage.StorageManager
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -12,7 +14,8 @@ import java.security.MessageDigest
  * Downloads one large model file (a GGUF) safely: checks free storage first, resumes an interrupted download from
  * where it stopped, follows redirects only over HTTPS, and verifies the finished file (size, GGUF header and, when the
  * server publishes it, the SHA-256) before it is put in place. A file that is already complete is never downloaded again.
- * No Android classes, so it is unit-tested on the JVM. Call [download] from a background thread.
+ * The transfer logic is JVM-tested; Android storage allocation is injected so the system can reclaim cache when needed.
+ * Call [download] from a background thread.
  */
 class GgufDownloader(
     private val url: String,
@@ -20,7 +23,8 @@ class GgufDownloader(
     /** Overrides what the server reports. */
     private val expectedSha256: String? = null,
     private val expectedSize: Long? = null,
-    private val freeSpace: () -> Long = { (dest.absoluteFile.parentFile ?: File(".")).usableSpace },
+    private val freeSpace: () -> Long,
+    private val allocateSpace: (Long) -> Unit = {},
     private val connectTimeoutMs: Int = 15_000,
     private val readTimeoutMs: Int = 30_000,
     private val maxAttempts: Int = 5,
@@ -60,6 +64,11 @@ class GgufDownloader(
         val needed = total - (if (part.isFile) part.length() else 0L) + SPACE_MARGIN
         if (freeSpace() < needed) {
             return Result.Failed("Not enough storage: about ${needed / 1_000_000} MB free space is needed.", false)
+        }
+        try {
+            allocateSpace(needed)
+        } catch (e: IOException) {
+            return Result.Failed("Could not reserve model storage: ${e.message ?: "storage allocation failed"}", false)
         }
 
         var attempt = 0
@@ -222,4 +231,20 @@ class GgufDownloader(
             return md.digest().joinToString("") { "%02x".format(it) }
         }
     }
+}
+
+
+/**
+ * Android adapter for the downloader's storage callbacks. Both preflight and allocation use the same volume UUID,
+ * allowing Android to reclaim clearable caches before a large model download starts.
+ */
+class AndroidModelStorage(context: Context, directory: File) {
+    private val manager = context.getSystemService(StorageManager::class.java)
+    private val storageUuid = manager.getUuidForPath(directory)
+
+    @Throws(IOException::class)
+    fun allocatableBytes(): Long = manager.getAllocatableBytes(storageUuid)
+
+    @Throws(IOException::class)
+    fun allocate(bytes: Long) = manager.allocateBytes(storageUuid, bytes)
 }

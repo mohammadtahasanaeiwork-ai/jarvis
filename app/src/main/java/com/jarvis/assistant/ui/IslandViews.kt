@@ -56,6 +56,11 @@ class IslandFrame @JvmOverloads constructor(context: Context, attrs: AttributeSe
         clipChildren = false
     }
 
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
     private val compact: View? get() = findViewById(com.jarvis.assistant.R.id.compact)
 
     override fun dispatchDraw(canvas: Canvas) {

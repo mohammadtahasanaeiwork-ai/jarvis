@@ -154,6 +154,8 @@
     <string name="enter_model_id">मॉडल ID डालें</string>
     <string name="testing">जांच हो रही है…</string>
     <string name="test_ok">✓ जुड़ गया। %1$s ने जवाब दिया: “%2$s”</string>
+    <string name="model_detail">%1$s · %2$s</string>
+    <string name="model_test_failed">✗ %1$s</string>
     <string name="delete_model_title">%1$s हटाएं?</string>
     <string name="delete_model_message">Jarvis यह मॉडल इस्तेमाल करना बंद कर देगा।</string>
     <string name="help_anthropic">console.anthropic.com → API Keys पर API कुंजी बनाएं। कम मेहनत चुनने से फ़ोन के काम काफ़ी तेज़ होते हैं।</string>
@@ -255,8 +257,15 @@
     <string name="backup_confirm_title">क्या यह बैकअप पुनर्स्थापित करें?</string>
     <string name="backup_confirm_message">पुनर्स्थापना से Jarvis का वर्तमान मेमोरी डेटाबेस, सेटिंग और रूटीन बदलेंगे। मेल खाने वाली प्रोफ़ाइल की मौजूदा API कुंजियाँ रखी जाएँगी। Master Jarvis बंद रहेगा।</string>
     <string name="backup_turn_off_first">बैकअप या पुनर्स्थापना से पहले Master Jarvis बंद करें।</string>
-    <string name="backup_export_done">बैकअप बनाया गया: %1$d फ़ाइलें, लगभग %2$d MB।</string>
-    <string name="backup_restore_done">बैकअप पुनर्स्थापित: %1$d फ़ाइलें। Master Jarvis बंद रहेगा।</string>
+    <plurals name="backup_export_done">
+        <item quantity="one">बैकअप बनाया गया: %1$d फ़ाइल, लगभग %2$d MB।</item>
+        <item quantity="other">बैकअप बनाया गया: %1$d फ़ाइलें, लगभग %2$d MB।</item>
+    </plurals>
+    <plurals name="backup_restore_done">
+        <item quantity="one">बैकअप पुनर्स्थापित: %1$d फ़ाइल। Master Jarvis बंद रहेगा।</item>
+        <item quantity="other">बैकअप पुनर्स्थापित: %1$d फ़ाइलें। Master Jarvis बंद रहेगा।</item>
+    </plurals>
+
     <string name="backup_failed">बैकअप विफल: %1$s</string>
 
     <string name="local_model_title">डिवाइस पर स्थानीय मॉडल · Qwen 2.5 1.5B</string>

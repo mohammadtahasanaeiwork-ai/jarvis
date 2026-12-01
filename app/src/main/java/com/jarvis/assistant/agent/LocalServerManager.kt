@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.util.Log
+import java.io.File
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
@@ -107,15 +108,17 @@ object LocalServerManager {
             return false
         }
 
+        val termuxFiles = runCatching { context.createPackageContext(TERMUX_PACKAGE, 0).filesDir }
+            .getOrElse { Log.w(TAG, "Could not resolve Termux private files directory", it); return false }
         val bashCommand = "pgrep -f llama-server >/dev/null || (tmux has-session -t jarvis-ai 2>/dev/null && tmux kill-session -t jarvis-ai; tmux new-session -d -s jarvis-ai 'llama-server -m ~/jarvis/models/Qwen2.5-1.5B-Instruct-Q4_K_M.gguf --host 127.0.0.1 --port 8080 -c 2048 -t 4 --n-predict 256')"
 
         return try {
             val intent = Intent().apply {
                 setClassName(TERMUX_PACKAGE, TERMUX_RUN_COMMAND_SERVICE)
                 action = ACTION_RUN_COMMAND
-                putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
+                putExtra("com.termux.RUN_COMMAND_PATH", File(termuxFiles, "usr/bin/bash").absolutePath)
                 putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("-c", bashCommand))
-                putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home")
+                putExtra("com.termux.RUN_COMMAND_WORKDIR", File(termuxFiles, "home").absolutePath)
                 putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
                 putExtra("com.termux.RUN_COMMAND_SESSION_ACTION", "0")
             }

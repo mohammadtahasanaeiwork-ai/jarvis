@@ -1,6 +1,7 @@
 package com.jarvis.assistant
 
 import android.content.Context
+import java.io.File
 import com.jarvis.assistant.ai.AiMode
 import com.jarvis.assistant.security.CredentialVault
 import com.jarvis.assistant.ai.Endpoints
@@ -85,8 +86,14 @@ data class ProviderConfig(
 )
 
 class Settings(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
-    private val credentialVault by lazy { CredentialVault(context.applicationContext) }
+    private val app = context.applicationContext
+    private val prefs = app.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
+    private val credentialVault by lazy { CredentialVault(app) }
+
+    private fun defaultTermuxScript(): String = runCatching {
+        val termuxFiles = app.createPackageContext("com.termux", 0).filesDir
+        File(termuxFiles, "home/$DEFAULT_TERMUX_SCRIPT_RELATIVE").absolutePath
+    }.getOrDefault("")
 
     var maxSteps: Int
         get() = prefs.getInt("max_steps", 40)
@@ -329,8 +336,13 @@ class Settings(context: Context) {
 
     /** Script installed by termux/install-termux.sh. Must be an absolute path inside Termux. */
     var termuxScriptPath: String
-        get() = prefs.getString("termux_script", DEFAULT_TERMUX_SCRIPT) ?: DEFAULT_TERMUX_SCRIPT
-        set(v) = prefs.edit().putString("termux_script", v.ifBlank { DEFAULT_TERMUX_SCRIPT }).apply()
+        get() {
+            val saved = prefs.getString("termux_script", null)
+            return if (saved.isNullOrBlank() || saved.endsWith("/$DEFAULT_TERMUX_SCRIPT_RELATIVE")) {
+                defaultTermuxScript()
+            } else saved
+        }
+        set(v) = prefs.edit().putString("termux_script", v.ifBlank { defaultTermuxScript() }).apply()
 
     /** Local date (yyyy-MM-dd) of the last daily greeting. Kept across restarts so Jarvis greets once per day. */
     var lastGreetingDate: String?
@@ -370,7 +382,7 @@ class Settings(context: Context) {
         set(v) = prefs.edit().putBoolean("model_download_mobile", v).apply()
 
     companion object {
-        const val DEFAULT_TERMUX_SCRIPT = "/data/data/com.termux/files/home/.jarvis/start-llama.sh"
+        const val DEFAULT_TERMUX_SCRIPT_RELATIVE = ".jarvis/start-llama.sh"
     }
 }
 

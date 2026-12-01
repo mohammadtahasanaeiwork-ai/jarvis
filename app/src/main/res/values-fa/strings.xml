@@ -160,6 +160,8 @@
     <string name="enter_model_id">شناسه مدل را وارد کنید</string>
     <string name="testing">در حال آزمایش…</string>
     <string name="test_ok">✓ متصل شد. پاسخ %1$s: «%2$s»</string>
+    <string name="model_detail">%1$s · %2$s</string>
+    <string name="model_test_failed">✗ %1$s</string>
     <string name="delete_model_title">مدل %1$s حذف شود؟</string>
     <string name="delete_model_message">Jarvis دیگر از این مدل استفاده نخواهد کرد.</string>
     <string name="help_anthropic">در console.anthropic.com → API Keys کلید API بسازید. انتخاب تلاش کم، اجرای کارهای گوشی را به‌طور محسوسی سریع‌تر می‌کند.</string>
@@ -263,8 +265,15 @@
     <string name="backup_confirm_title">این پشتیبان بازیابی شود؟</string>
     <string name="backup_confirm_message">بازیابی، پایگاه داده حافظه، تنظیمات و روتین‌های فعلی Jarvis را جایگزین می‌کند. اگر پروفایل همچنان مطابقت داشته باشد، اطلاعات API موجود حفظ می‌شوند. Master Jarvis خاموش باقی می‌ماند.</string>
     <string name="backup_turn_off_first">پیش از پشتیبان‌گیری یا بازیابی، Master Jarvis را خاموش کنید.</string>
-    <string name="backup_export_done">پشتیبان ساخته شد: %1$d فایل، حدود %2$d مگابایت.</string>
-    <string name="backup_restore_done">پشتیبان بازیابی شد: %1$d فایل. Master Jarvis خاموش می‌ماند.</string>
+    <plurals name="backup_export_done">
+        <item quantity="one">پشتیبان ساخته شد: %1$d فایل، حدود %2$d مگابایت.</item>
+        <item quantity="other">پشتیبان ساخته شد: %1$d فایل، حدود %2$d مگابایت.</item>
+    </plurals>
+    <plurals name="backup_restore_done">
+        <item quantity="one">پشتیبان بازیابی شد: %1$d فایل. Master Jarvis خاموش می‌ماند.</item>
+        <item quantity="other">پشتیبان بازیابی شد: %1$d فایل. Master Jarvis خاموش می‌ماند.</item>
+    </plurals>
+
     <string name="backup_failed">پشتیبان‌گیری ناموفق بود: %1$s</string>
 
     <string name="local_model_title">مدل داخلی گوشی · Qwen 2.5 1.5B</string>

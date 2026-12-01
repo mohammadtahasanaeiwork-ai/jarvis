@@ -26,6 +26,8 @@ import com.jarvis.assistant.voice.Kokoro
 import com.jarvis.assistant.voice.Speaker
 import com.jarvis.assistant.voice.TinyAvaTts
 import com.jarvis.assistant.voice.persian.TinyAvaModel
+import java.text.NumberFormat
+import java.util.Locale
 
 class SettingsFragment : Fragment() {
 
@@ -110,7 +112,7 @@ class SettingsFragment : Fragment() {
         // About you
         ui.notes.setText(settings.personalNotes)
         ui.appTips.setText(settings.appTips)
-        ui.maxSteps.setText(settings.maxSteps.toString())
+        ui.maxSteps.setText(NumberFormat.getIntegerInstance(Locale.getDefault()).format(settings.maxSteps))
         ui.islandSwitch.isChecked = settings.showIsland
         ui.islandSwitch.setOnCheckedChangeListener { _, v -> settings.showIsland = v }
         ui.screenshotSwitch.isChecked = settings.allowScreenshots
@@ -146,7 +148,7 @@ class SettingsFragment : Fragment() {
             }
             host?.runOnUiThread {
                 val message = result.fold(
-                    { app.getString(R.string.backup_export_done, it.files, it.bytes / 1_000_000) },
+                    { app.resources.getQuantityString(R.plurals.backup_export_done, it.files, it.files, it.bytes / 1_000_000) },
                     { app.getString(R.string.backup_failed, it.message ?: "Unknown error") },
                 )
                 Toast.makeText(app, message, Toast.LENGTH_LONG).show()
@@ -173,7 +175,7 @@ class SettingsFragment : Fragment() {
             }
             host?.runOnUiThread {
                 val message = result.fold(
-                    { app.getString(R.string.backup_restore_done, it.files) },
+                    { app.resources.getQuantityString(R.plurals.backup_restore_done, it.files, it.files) },
                     { app.getString(R.string.backup_failed, it.message ?: "Unknown error") },
                 )
                 Toast.makeText(app, message, Toast.LENGTH_LONG).show()

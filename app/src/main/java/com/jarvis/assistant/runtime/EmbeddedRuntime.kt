@@ -1,6 +1,7 @@
 package com.jarvis.assistant.runtime
 
 import android.content.Context
+import android.annotation.SuppressLint
 import android.os.SystemClock
 import android.util.Log
 import com.jarvis.assistant.Settings
@@ -32,6 +33,7 @@ class EmbeddedRuntime private constructor(context: Context) {
 
     private val app = context.applicationContext
     private val settings = Settings(app)
+    private val modelStorage = AndroidModelStorage(app, app.filesDir)
     private val lock = Any()
     private val downloadRunning = AtomicBoolean(false)
 
@@ -83,7 +85,7 @@ class EmbeddedRuntime private constructor(context: Context) {
 
     fun modelFile(): File = File(File(app.filesDir, "models"), RuntimeConfig.MODEL_FILE)
 
-    fun hasModel(): Boolean = GgufDownloader("https://invalid.example/", modelFile()).isComplete()
+    fun hasModel(): Boolean = GgufDownloader("https://invalid.example/", modelFile(), freeSpace = { 0L }).isComplete()
 
     fun baseUrl(): String = "http://localhost/v1"
 
@@ -144,7 +146,12 @@ class EmbeddedRuntime private constructor(context: Context) {
     private fun downloadNow() {
         var lastReason = "unknown"
         for (url in RuntimeConfig.MODEL_URLS) {
-            val d = GgufDownloader(url, modelFile())
+            val d = GgufDownloader(
+                url,
+                modelFile(),
+                freeSpace = { runCatching { modelStorage.allocatableBytes() }.getOrDefault(0L) },
+                allocateSpace = modelStorage::allocate,
+            )
             downloader = d
             var lastPct = -1
             val result = d.download(
@@ -329,6 +336,7 @@ class EmbeddedRuntime private constructor(context: Context) {
         private const val START_WAIT_MS = 45_000L
         private const val CHECK_EVERY_MS = 15_000L
 
+        @SuppressLint("StaticFieldLeak") // EmbeddedRuntime stores applicationContext only, never an Activity or Service context.
         @Volatile private var instance: EmbeddedRuntime? = null
 
         fun get(context: Context): EmbeddedRuntime =

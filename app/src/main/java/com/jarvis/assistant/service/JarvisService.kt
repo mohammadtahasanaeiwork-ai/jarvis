@@ -248,8 +248,12 @@ class JarvisService : Service() {
     private fun foregroundServiceType(): Int {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return 0
         val hasMic = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        return if (settings.modes.needsMicrophone && hasMic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
-        else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        val microphoneTypeAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+        return if (settings.modes.needsMicrophone && hasMic && microphoneTypeAvailable) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        } else {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+        }
     }
 
     private fun applyModeState() {

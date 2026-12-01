@@ -272,8 +272,12 @@ class TaskIsland(private val service: AccessibilityService) {
         val b = ViewIslandBinding.inflate(LayoutInflater.from(ContextThemeWrapper(service, R.style.Theme_Jarvis)))
         b.compact.setOnClickListener { expand() }
         b.expHeader.setOnClickListener { collapse() }
-        b.root.setOnTouchListener { _, e ->
-            if (e.actionMasked == MotionEvent.ACTION_OUTSIDE) { collapse(); true } else false
+        b.root.setOnTouchListener { view, event ->
+            if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
+                collapse()
+                view.performClick()
+                true
+            } else false
         }
         // Keep live content (what you're saying) fresh while listening.
         var lastHeard = ""
@@ -329,10 +333,9 @@ class TaskIsland(private val service: AccessibilityService) {
                     ).top
                 }
             }
-            if (top <= 0) {
-                val id = res.getIdentifier("status_bar_height", "dimen", "android")
-                top = if (id > 0) res.getDimensionPixelSize(id) else (24 * res.displayMetrics.density).toInt()
-            }
+            // Accessibility overlays do not receive the app window's insets on API 26-29.
+            // Use the standard 24 dp fallback there; API 30+ uses live WindowMetrics.
+            if (top <= 0) top = (24 * res.displayMetrics.density).toInt()
             return top + gap
         }
     }

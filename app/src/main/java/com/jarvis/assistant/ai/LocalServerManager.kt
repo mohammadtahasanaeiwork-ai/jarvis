@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.util.Log
 import com.jarvis.assistant.Settings
+import java.io.File
 
 /**
  * Keeps the on-phone model server (llama-server in Termux) available: checks that it answers, asks Termux to start it
@@ -40,13 +41,16 @@ class LocalServerManager(context: Context, private val settings: Settings) {
             !isTermuxInstalled() -> StartResult.NO_TERMUX
             !throttle.tryAcquire() -> StartResult.THROTTLED
             else -> try {
+                val termuxFiles = app.createPackageContext(TERMUX_PACKAGE, 0).filesDir
                 val intent = Intent(RUN_COMMAND_ACTION)
                     .setClassName(TERMUX_PACKAGE, "com.termux.app.RunCommandService")
                     .putExtra("com.termux.RUN_COMMAND_PATH", settings.termuxScriptPath)
                     .putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf<String>())
-                    .putExtra("com.termux.RUN_COMMAND_WORKDIR", "/data/data/com.termux/files/home")
+                    .putExtra("com.termux.RUN_COMMAND_WORKDIR", File(termuxFiles, "home").absolutePath)
                     .putExtra("com.termux.RUN_COMMAND_BACKGROUND", true)
                 if (app.startService(intent) != null) StartResult.SENT else StartResult.FAILED
+            } catch (_: PackageManager.NameNotFoundException) {
+                StartResult.NO_TERMUX
             } catch (_: SecurityException) {
                 StartResult.NO_PERMISSION
             } catch (e: RuntimeException) {

@@ -64,14 +64,14 @@ class GgufDownloaderTest {
     @Test fun downloadsVerifiesAndNeverDownloadsTwice() {
         val srv = Server(body, sha(body)); val dir = tmp()
         try {
-            val d = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), retryPauseMs = 10)
+            val d = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), freeSpace = { Long.MAX_VALUE }, retryPauseMs = 10)
             val progress = ArrayList<Long>()
             val r = d.download({ done, _ -> progress += done })
             assertTrue(r.toString(), r is GgufDownloader.Result.Ok && !(r as GgufDownloader.Result.Ok).alreadyPresent)
             assertEquals(sha(body), GgufDownloader.sha256Of(File(dir, "m.gguf")))
             assertTrue(progress.isNotEmpty() && progress.last() == body.size.toLong())
             val gets = srv.requests.count { it.startsWith("GET") }
-            val again = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf")).download()
+            val again = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), freeSpace = { Long.MAX_VALUE }).download()
             assertTrue(again is GgufDownloader.Result.Ok && (again as GgufDownloader.Result.Ok).alreadyPresent)
             assertEquals(gets, srv.requests.count { it.startsWith("GET") })
         } finally { srv.close() }
@@ -80,7 +80,7 @@ class GgufDownloaderTest {
     @Test fun resumesAfterTheConnectionDrops() {
         val srv = Server(body, sha(body), cutFirstGetAfter = 250_000); val dir = tmp()
         try {
-            val r = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), retryPauseMs = 10).download()
+            val r = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), freeSpace = { Long.MAX_VALUE }, retryPauseMs = 10).download()
             assertTrue(r.toString(), r is GgufDownloader.Result.Ok)
             assertEquals(sha(body), GgufDownloader.sha256Of(File(dir, "m.gguf")))
             val ranged = srv.requests.filter { it.startsWith("GET") && "bytes=" in it }
@@ -92,10 +92,26 @@ class GgufDownloaderTest {
     @Test fun aCorruptFileIsRejectedAndRemoved() {
         val srv = Server(body, sha("different".toByteArray())); val dir = tmp()
         try {
-            val r = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), retryPauseMs = 10).download()
+            val r = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), freeSpace = { Long.MAX_VALUE }, retryPauseMs = 10).download()
             assertTrue(r.toString(), r is GgufDownloader.Result.Failed && (r as GgufDownloader.Result.Failed).retryable)
             assertFalse(File(dir, "m.gguf").exists())
             assertFalse(File(dir, "m.gguf.part").exists())
+        } finally { srv.close() }
+    }
+
+    @Test fun reservesStorageBeforeDownloading() {
+        val srv = Server(body, sha(body)); val dir = tmp()
+        var reserved = 0L
+        try {
+            val r = GgufDownloader(
+                "${srv.base}/model.gguf",
+                File(dir, "m.gguf"),
+                freeSpace = { Long.MAX_VALUE },
+                allocateSpace = { reserved = it },
+                retryPauseMs = 10,
+            ).download()
+            assertTrue(r.toString(), r is GgufDownloader.Result.Ok)
+            assertTrue("expected a reservation covering the model", reserved >= body.size)
         } finally { srv.close() }
     }
 
@@ -113,7 +129,7 @@ class GgufDownloaderTest {
         val junk = ByteArray(300_000) { 7 }
         val srv = Server(junk, sha(junk)); val dir = tmp()
         try {
-            val r = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), retryPauseMs = 10).download()
+            val r = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), freeSpace = { Long.MAX_VALUE }, retryPauseMs = 10).download()
             assertTrue(r.toString(), r is GgufDownloader.Result.Failed)
             assertFalse(File(dir, "m.gguf").exists())
         } finally { srv.close() }
@@ -122,7 +138,7 @@ class GgufDownloaderTest {
     @Test fun followsRedirectsAndReadsTheChecksumFromTheFirstResponse() {
         val srv = Server(body, sha(body), redirect = true); val dir = tmp()
         try {
-            val r = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), retryPauseMs = 10).download()
+            val r = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), freeSpace = { Long.MAX_VALUE }, retryPauseMs = 10).download()
             assertTrue(r.toString(), r is GgufDownloader.Result.Ok)
             assertTrue(srv.requests.any { it.contains("/cdn/model.gguf") })
         } finally { srv.close() }
@@ -131,19 +147,19 @@ class GgufDownloaderTest {
     @Test fun cancelKeepsThePartialFileForLater() {
         val srv = Server(body, sha(body)); val dir = tmp()
         try {
-            val d = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), retryPauseMs = 10)
+            val d = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), freeSpace = { Long.MAX_VALUE }, retryPauseMs = 10)
             val r = d.download({ done, _ -> if (done > 100_000) d.cancel() })
             assertEquals(GgufDownloader.Result.Cancelled, r)
             assertTrue(File(dir, "m.gguf.part").length() > 0)
             assertFalse(File(dir, "m.gguf").exists())
-            val done = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), retryPauseMs = 10).download()
+            val done = GgufDownloader("${srv.base}/model.gguf", File(dir, "m.gguf"), freeSpace = { Long.MAX_VALUE }, retryPauseMs = 10).download()
             assertTrue(done.toString(), done is GgufDownloader.Result.Ok)
             assertEquals(sha(body), GgufDownloader.sha256Of(File(dir, "m.gguf")))
         } finally { srv.close() }
     }
 
     @Test fun plainHttpToARemoteHostIsRefused() {
-        val r = GgufDownloader("http://example.com/model.gguf", File(tmp(), "m.gguf"), retryPauseMs = 10).download()
+        val r = GgufDownloader("http://example.com/model.gguf", File(tmp(), "m.gguf"), freeSpace = { Long.MAX_VALUE }, retryPauseMs = 10).download()
         assertTrue(r.toString(), r is GgufDownloader.Result.Failed)
     }
 }

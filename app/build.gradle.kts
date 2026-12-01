@@ -101,9 +101,15 @@ android {
     }
 }
 
-val sherpaVersion = "2.0.1"
+val sherpaLock = rootProject.file("scripts/sherpa-onnx.lock").readLines()
+    .filter { it.isNotBlank() && !it.trim().startsWith("#") }
+    .associate { line ->
+        val parts = line.split("=", limit = 2)
+        parts[0].trim() to parts[1].trim()
+    }
+val sherpaVersion = sherpaLock.getValue("SHERPA_ONNX_VERSION")
 val sherpaAar = file("libs/sherpa-onnx-$sherpaVersion.aar")
-val sherpaSha256 = "a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7"
+val sherpaSha256 = sherpaLock.getValue("SHERPA_ONNX_SHA256")
 
 val fetchSherpaOnnx by tasks.registering {
     description = "Downloads or verifies the pinned sherpa-onnx Android library."
@@ -144,9 +150,9 @@ val fetchSherpaOnnx by tasks.registering {
 }
 
 dependencies {
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.appcompat:appcompat:1.7.0")
-    implementation("com.google.android.material:material:1.12.0")
+    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.appcompat:appcompat:1.8.0")
+    implementation("com.google.android.material:material:1.14.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Claude (official Anthropic Java SDK)
     implementation("com.anthropic:anthropic-java:2.34.0")
@@ -159,6 +165,6 @@ dependencies {
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.14.1")
-    testImplementation("androidx.test:core:1.6.1")
+    testImplementation("androidx.test:core:1.7.0")
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 }
