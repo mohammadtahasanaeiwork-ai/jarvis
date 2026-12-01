@@ -486,8 +486,24 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - Source model pin: `mallahyari/tiny-ava@e980a0c3e777c5a05566f32d86349985beef2255`. TTS and G2P asset URLs are fixed to this immutable revision.
 - Frontend/manifest commit: `4cbb25272f7222af7e7b0079403e49bd65c63fc4`; follow-up fix for Kotlin URL interpolation and manifest tests: `e9dd2e67ff82f0a59f407640b4f9bc38b684c4e4`.
 - **CI #85 passed** (run `46548505951`): Debug APK build and ABI validation succeeded; **272 unit tests passed, 0 failures, 0 errors, 0 skipped**; Lint reported **29 warnings and 0 errors**. The report artifact is `15440057132`; the debug APK artifact is `15439902151` (166,722,700-byte ZIP, SHA-256 `e9412820713e2bf273c11197d472d3fd84b323ae5ab1aaba1326d636a2d14ebd`). Artifacts expire 2026-12-15.
-- **Not implemented yet:** ONNX Runtime Java adapter, model download and Git-blob verification, Persian TTS playback/Speaker routing, settings download/voice selection UI, Persian offline ASR integration, and Poco X5 Pro audio quality/performance tests.
-- Next: implement the Tiny-Ava 24 kHz ONNX inference backend with verified atomic model downloads and connect it to the existing AudioOut/Speaker lifecycle. Preserve Kokoro for English and route Persian spans to Tiny-Ava. After TTS, integrate the pinned Persian Zipformer OfflineRecognizer for speech input.
+- **Implemented and CI-compiled, but not yet runtime-validated:** ONNX Runtime Java API dependency, Tiny-Ava G2P/TTS inference backend, Git-blob SHA-1 verifier, verified atomic model downloader, and revision marker.
+- **Still pending:** connect the backend to Speaker, add Settings/onboarding download and voice-selection UI, run actual Tiny-Ava inference with the downloaded model on Android/Poco X5 Pro, integrate Persian offline ASR, and perform device quality/performance tests.
+- Next: connect Speaker and Settings UI, then validate real model inference on the phone. Preserve Kokoro for English and route Persian spans to Tiny-Ava. After TTS, integrate the pinned Persian Zipformer OfflineRecognizer for speech input.
 
 - CI #85 result URL: https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46548505951
 - Current frontend/manifest code head tested by CI: `e9dd2e67ff82f0a59f407640b4f9bc38b684c4e4`. Checkpoint-only commit after that: `0a55c7c4bf32c1c6dc098afb134a15b8ae1c6b56` (no application-code changes).
+
+
+## 15. Tiny-Ava ONNX backend and verified downloader — 2026-12-01
+
+- CI run #89 (`46550239589`) passed after fixing the ONNX Runtime Java artifact version and ABI packaging.
+- Debug APK build passed and the ABI checker confirmed only `arm64-v8a`, `armeabi-v7a`, and `x86_64` in the universal APK and split APKs.
+- Unit tests: **274 passed, 0 failures, 0 errors, 0 skipped**. Lint: **29 warnings, 0 errors**.
+- Debug APK artifact ID: `15441056997`, ZIP size 167,206,652 bytes, SHA-256 `9e051bc2dacb59e4a4645093f8c3f9af82dddaa6b09a1de5b24b20859ed8e1c2`. Reports artifact ID: `15439478963`. Screenshots artifact ID: `15440548048`. All expire 2026-12-15.
+- Maven Central does not publish `onnxruntime-android:1.28.2`; Jarvis uses the published 1.28.0 Java API and prefers sherpa-onnx 2.0.1's 1.28.2 native `libonnxruntime.so`. This patch-level JNI compatibility is still pending real inference validation.
+- Added the Tiny-Ava inference backend with ByT5 G2P encoder/decoder, TTS ONNX session, 24 kHz output, speed adjustment, shared AudioOut playback, cancellation and idle native-session release.
+- Added Git blob SHA-1 verification and tests for known Git object hashes. Model downloads are staged, size/hash-verified, and installed atomically with a revision marker.
+- Current application-code commit tested by CI: `0ed70c04127aeeeff48289eaaed14ebd72002a7e`. Checkpoint updates after it do not change app code.
+- **Important boundary:** CI verifies compilation, APK packaging, ABI layout and unit tests; it does not download the model, execute neural inference, or prove Persian audio quality on the Poco X5 Pro. The engine is not yet connected to Speaker or Settings UI, so do not treat this APK as the completed Persian voice release.
+- Next: integrate Speaker routing (Tiny-Ava for Persian, Kokoro for English), add the model download/voice selection controls, then perform real on-device inference and latency/quality checks before implementing Persian offline ASR.
+- CI URL: https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46550239589
