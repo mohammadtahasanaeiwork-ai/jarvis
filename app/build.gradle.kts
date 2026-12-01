@@ -106,22 +106,40 @@ val sherpaAar = file("libs/sherpa-onnx-$sherpaVersion.aar")
 val sherpaSha256 = "a8d09d1d32f3eb8520482c6d3d43fae674681c5b050385967c70a3c2c9bf0ee7"
 
 val fetchSherpaOnnx by tasks.registering {
-    description = "Downloads the sherpa-onnx Android library from its GitHub releases."
+    description = "Downloads or verifies the pinned sherpa-onnx Android library."
     outputs.file(sherpaAar)
-    onlyIf { !sherpaAar.exists() }
+    // Cache restore is not proof of integrity. Always hash an existing AAR before Gradle uses it.
+    outputs.upToDateWhen { false }
     doLast {
+        sherpaAar.parentFile.mkdirs()
+        fun sha256(file: File): String =
+            MessageDigest.getInstance("SHA-256").digest(file.readBytes())
+                .joinToString("") { "%02x".format(it) }
+
+        if (sherpaAar.isFile) {
+            val existingDigest = sha256(sherpaAar)
+            if (existingDigest == sherpaSha256) {
+                logger.lifecycle("Verified cached sherpa-onnx $sherpaVersion AAR (SHA-256 $existingDigest)")
+                return@doLast
+            }
+            logger.warn("Cached sherpa-onnx AAR failed SHA-256 verification; downloading a clean copy.")
+            if (!sherpaAar.delete()) throw GradleException("Could not remove invalid sherpa-onnx AAR")
+        }
+
         val url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/v$sherpaVersion/sherpa-onnx-$sherpaVersion.aar"
         logger.lifecycle("Downloading $url")
         val part = File(sherpaAar.path + ".part")
-        sherpaAar.parentFile.mkdirs()
+        part.delete()
         URI(url).toURL().openStream().use { input -> part.outputStream().use { input.copyTo(it) } }
-        val digest = MessageDigest.getInstance("SHA-256").digest(part.readBytes())
-            .joinToString("") { "%02x".format(it) }
+        val digest = sha256(part)
         if (digest != sherpaSha256) {
             part.delete()
             throw GradleException("sherpa-onnx download is corrupt (sha256 $digest)")
         }
-        part.renameTo(sherpaAar)
+        if (!part.renameTo(sherpaAar)) {
+            part.delete()
+            throw GradleException("Could not install verified sherpa-onnx AAR")
+        }
     }
 }
 

@@ -58,6 +58,19 @@ def main():
         fail("Native runtime was built with a different NDK version")
     if manifest.get("cmake_version") != values["CMAKE_VERSION"]:
         fail("Native runtime was built with a different CMake version")
+    ndk = Path(os.environ.get("ANDROID_NDK_HOME", Path(os.environ.get("ANDROID_HOME", "")) / "ndk" / values["ANDROID_NDK_VERSION"]))
+    ndk_properties = ndk / "source.properties"
+    if not ndk_properties.is_file():
+        fail(f"Pinned NDK is missing: {ndk_properties}")
+    ndk_match = re.search(r"^Pkg.Revision\\s*=\\s*(.+)$", ndk_properties.read_text(), re.M)
+    if not ndk_match or ndk_match.group(1).strip() != values["ANDROID_NDK_VERSION"]:
+        fail("Installed Android NDK version does not match native-runtime.lock")
+    cmake = os.environ.get("CMAKE_EXECUTABLE", str(Path(os.environ.get("ANDROID_HOME", "")) / "cmake" / values["CMAKE_VERSION"] / "bin/cmake"))
+    if not Path(cmake).is_file():
+        fail(f"Pinned CMake executable is missing: {cmake}")
+    actual_cmake = subprocess.check_output([cmake, "--version"], text=True).splitlines()[0].split()[-1]
+    if actual_cmake != values["CMAKE_VERSION"]:
+        fail(f"Installed CMake version mismatch: expected {values['CMAKE_VERSION']}, found {actual_cmake}")
     if manifest.get("android_api") != int(values["ANDROID_API"]):
         fail("Native runtime Android API level mismatch")
     if manifest.get("abis") != expected_abis:
