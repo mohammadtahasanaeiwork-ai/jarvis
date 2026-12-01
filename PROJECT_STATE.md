@@ -507,3 +507,41 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - **Important boundary:** CI verifies compilation, APK packaging, ABI layout and unit tests; it does not download the model, execute neural inference, or prove Persian audio quality on the Poco X5 Pro. The engine is not yet connected to Speaker or Settings UI, so do not treat this APK as the completed Persian voice release.
 - Next: integrate Speaker routing (Tiny-Ava for Persian, Kokoro for English), add the model download/voice selection controls, then perform real on-device inference and latency/quality checks before implementing Persian offline ASR.
 - CI URL: https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46550239589
+
+
+## 16. Persian ASR model resources and continuous capture — 2026-12-01
+
+### Version and branch reconciliation
+
+- GitHub has a published release/tag \`v0.1.5\` pointing to commit \`205580f187e522530bd5d26ac2140506ada5d30a\` on the master line.
+- The development branch \`persian-support\` is descended from that tag and has advanced substantially; at this checkpoint it is 84 commits ahead and 0 behind. No tag or master commit was changed.
+- Gradle \`versionName\` is still \`0.1.0\` both at the v0.1.5 tag and on the development branch. Therefore \`v0.1.5\` is the GitHub release/tag label, not the current Gradle app version. Do not describe the current branch APK as v0.1.5. Reconcile app versionName/versionCode only as part of a deliberate future release decision.
+
+### Persian ASR resources
+
+- Added \`docs/PERSIAN_ASR.md\` and pinned the Persian Zipformer Transducer INT8 model to \`ramin-mahmoodi/persian-zipformer-asr@e3f55d6364899ec4d3d627d7416b8e0168b9cb5b\`.
+- The four required files total 115,757,880 bytes (about 110.4 MiB). Encoder, decoder and joiner are verified by pinned LFS SHA-256; \`tokens.txt\` is verified by Git blob SHA-1.
+- Added a resumable, integrity-checked downloader. Interrupted \`.part\` files are retained; HTTP Range is used on retry; if the host ignores Range, the partial is restarted cleanly. Files are staged and verified before the previous installation can be replaced.
+- Added a Persian offline ASR download row to Settings and Persian/Hindi strings for the model status and privacy behavior.
+- Added the sherpa-onnx 2.0.1 \`OfflineRecognizer\` wrapper and connected it to the existing single microphone owner. Persian commands use buffered wake-to-command audio from the same 16 kHz stream; endpoint silence is 2.4 seconds, maximum utterance is 30 seconds, and native decode runs off the microphone/UI thread.
+- Added Persian text normalization and wake-prefix cleanup.
+
+### CI evidence and current status
+
+- Run #124 (\`46608305924\`, commit \`33e9f62f\`): Debug APK build succeeded; **281 unit tests passed, 0 failures, 0 errors, 0 skipped**. Lint failed with 10 MissingTranslation errors, all for Persian voice/ASR labels in Hindi resources.
+- Added all 10 missing Hindi strings in commit \`976b511360d5d9e4dbaabec843dddef021e6e3cb8\`. CI run #125 (\`46609009781\`) is currently validating that fix.
+- The debug APK artifact from #124 was produced for CI validation only; it has not been installed on the user's phone. No release or tag was created.
+- The model binaries have **not** been downloaded into the repo or verified on the Poco. The app-side downloader is implemented; device download/load/transcription still require real-device validation.
+
+### Status classification
+
+1. **Implemented with automated coverage:** immutable Persian ASR asset manifest; file integrity checks; resumable Range downloads; restart-on-200 behavior; Persian text and wake-prefix cleanup; sherpa API compile; Hindi resource coverage added. Run #124's 281 unit tests passed.
+2. **Implemented but device validation pending:** Persian OfflineRecognizer load path; same-microphone utterance capture and bounded endpointing; Settings download control; Tiny-Ava Persian TTS backend/routing; Persian clock/date routing. No actual Persian model inference or Poco performance is claimed.
+3. **Not completed:** CI #125 green result; actual Persian ASR/TTS model downloads and native inference on Poco X5 Pro; Persian barge-in while TTS is speaking; partial streaming ASR; end-to-end live conversation validation; Qwen2.5-1.5B real inference validation; complete RTL/localization audit; battery/thermal/latency tests.
+
+### Next actions
+
+1. Confirm CI #125 build, all unit tests and lint.
+2. After CI is green, prepare a controlled device test path for the Persian ASR and Tiny-Ava model downloads. Do not ask the user to delete/reinstall the currently installed app.
+3. Validate real model load and a short Persian utterance on Poco X5 Pro; capture latency, memory and recognition output.
+4. Then address Persian barge-in and persistent conversation behavior. Keep the existing English wake-word and streaming ASR paths intact.
