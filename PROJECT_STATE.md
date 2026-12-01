@@ -820,7 +820,7 @@ The next agent must inspect the repository before acting; this checkpoint is con
 ### Corrective action taken
 
 - Updated `docs/PERSIAN_SPEECH_ENGINE.md` to document the real-model CI execution gate and the distinction between ordinary green CI and actual inference.
-- Created commit `f781813eb127eb603fb2879ba5c93723cb390625` with message `test: execute pinned Persian Zipformer inference [real-persian-asr]` on the same canonical branch. This marker is intended to activate the already-defined fixture and real-inference workflow steps. At checkpoint writing, the new push run had not yet been observed to complete; do not infer its outcome from the empty commit-status response.
+- Created commit `f781813eb127eb603fb2879ba5c93723cb390625` with message `test: execute pinned Persian Zipformer inference [real-persian-asr]` on the same canonical branch. This activated CI #160, run `46717834157`, exact head SHA `f781813eb127eb603fb2879ba5c93723cb390625`. At the latest live poll, job `build` was still in progress at `Install pinned Android native toolchain`; the real ASR steps had not yet started. Do not infer the result before the run completes.
 
 ### Stage-one classification
 
