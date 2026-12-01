@@ -36,8 +36,10 @@ class Speaker(context: Context) {
 
     private val kokoroReady get() = Kokoro.isInstalled(app) && !Kokoro.failed
 
+    private fun selectedCloudPreset() = CLOUD_VOICES.firstOrNull { it.id == settings.voiceEngine }
+
     /** The cloud voice's settings, or null if a cloud voice isn't selected or has no key yet. */
-    private fun cloudConfig() = CLOUD_VOICES.firstOrNull { it.id == settings.voiceEngine }?.let { preset ->
+    private fun cloudConfig() = selectedCloudPreset()?.let { preset ->
         settings.cloudVoice(preset.id).takeIf { !preset.needsKey || it.apiKey.isNotBlank() }
     }
 
@@ -59,7 +61,9 @@ class Speaker(context: Context) {
         }
 
     fun speak(text: String, onDone: () -> Unit = {}) {
-        val config = cloudConfig()
+        val preset = selectedCloudPreset()
+        val savedConfig = preset?.let { settings.cloudVoice(it.id) }
+        val config = savedConfig?.takeIf { preset != null && (!preset.needsKey || it.apiKey.isNotBlank()) }
         configurationError = null
         usedSystem = false
         usedCloud = false
@@ -74,7 +78,12 @@ class Speaker(context: Context) {
             measurable = true
             cloud.speak(config, text, settings.voiceSpeed, onDone) { speakLocally(text, onDone) }
         } else {
-            if (config != null) configurationError = "Update the voice server address to use HTTPS."
+            when {
+                savedConfig != null && !Endpoints.secure(savedConfig.baseUrl) ->
+                    configurationError = "Update the voice server address to use HTTPS."
+                preset?.needsKey == true && savedConfig?.apiKey.isNullOrBlank() ->
+                    configurationError = "Add an API key to use this cloud voice."
+            }
             speakLocally(text, onDone)
         }
     }
