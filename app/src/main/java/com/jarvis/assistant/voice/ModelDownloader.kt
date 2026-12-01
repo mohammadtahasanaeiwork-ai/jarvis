@@ -169,6 +169,16 @@ object ModelDownloader {
             part.delete()
             offset = 0L
         }
+        if (offset == asset.sizeBytes) {
+            if (verifyPersianAsrAsset(asset, part)) {
+                destination.delete()
+                if (!part.renameTo(destination)) throw IOException("Could not finalize Persian ASR asset ${asset.fileName}")
+                progress(asset.sizeBytes)
+                return
+            }
+            part.delete()
+            offset = 0L
+        }
 
         var digest = newPersianAsrDigest(asset)
         if (offset > 0L) {
