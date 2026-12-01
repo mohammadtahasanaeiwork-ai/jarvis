@@ -614,3 +614,31 @@ The next agent must inspect the repository before acting; this checkpoint is con
   2. **Device validation pending.** Actual Poco X5 Pro echo cancellation, false-trigger rate, interruption latency, preserved Persian pre-roll and resume-after-reply have not been measured.
   3. **Not completed.** Full Persian Live conversation, end-to-end ASR/LLM/TTS, and real-device reliability remain outstanding.
 - Next action: verify CI #139 build, unit tests and lint; fix any failure. Then prepare a safe device-test path that does not uninstall or clear data from the currently installed app.
+
+
+## 20. CI #139 verified — Persian barge-in VAD — 2026-12-01
+
+- CI run #139: https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46615001411
+- Exact application-source commit tested: `6d569267297d5d2ecfb1f47fe769e16c8a4c7b2d` (`fix: detect Persian speech barge-in with echo cancellation`).
+- Workflow job `build`: **completed / success**. Debug APK assembly and the APK ABI-check command succeeded; `testDebugUnitTest` and `lintDebug` both completed successfully; all three artifact uploads succeeded.
+- Exact-run unit-test XML parsed from artifact `test-and-lint-reports` (ID `15470326453`): **289 tests across 53 suites; 0 failures, 0 errors, 0 skipped**. This includes the four `BargeInVadTest` cases.
+- Android Lint report: **29 warnings, 0 errors**. Warnings are non-blocking and remain maintenance items.
+- Native llama runtime build step was **skipped** because the workflow restored the existing runtime cache. This run does not claim a fresh native runtime rebuild.
+- Artifacts (available at checkpoint time; expire 2026-12-15):
+  - Debug APK archive `jarvis-debug-apk`, ID `15468014997`, ZIP size 167,314,710 bytes, ZIP SHA-256 `d27453a80e20da18d54be319a54fba0b08bc70ee8f17a5aaeaccc2cc8c966aff`.
+  - Reports `test-and-lint-reports`, ID `15470326453`, ZIP SHA-256 `9d763ab9d68005a2c835a42c2c8c5b52f398017c164d0ba6ff8cfc9ff82d2a30`.
+  - Screenshots ID `15470331677`, ZIP SHA-256 `d9af8c8d7329694fc8048229fd58d1d40fb2490f8131e63299f9123f3dfc97df`.
+- Downloaded and inspected the exact-run APK archive. It contains ARM64, ARMv7, x86_64 and Universal APKs. ABI inspection of the extracted APK contents confirms the ARM64 split contains `arm64-v8a`, ARMv7 contains `armeabi-v7a`, x86_64 contains `x86_64`, and Universal contains all three. SHA-256:
+  - ARM64: `a008ec9faae30c3857fc196bf479ad0af6e41dbcb163cdccf13e6655681bea87` (33,970,892 bytes).
+  - ARMv7: `0ca94b111941d6b4c84c4fd431112f3079707a7b27cb9b7be80cd49425d8b7a4` (31,951,656 bytes).
+  - Universal: `569dd8981448070b915f9c23411159202eb8845660060f4d2649101d1d286e9c` (70,682,840 bytes).
+  - x86_64: `b41744bc7653ed360b66168fc3b28341bfd44dfe6306da4d7e0436372fd00759` (36,374,846 bytes).
+- Current `persian-support` branch head is documentation-only commit `c18af0885f8012c020b55eb97f478837a707768f`, one commit ahead of the CI-tested source SHA; its diff changes only this checkpoint file. The CI workflow ignores pushes that change only `PROJECT_STATE.md` and `FUTURE_IDEAS.md`.
+- Source build configuration at the tested head: package `com.jarvis.assistant`, versionName `0.1.0`, versionCode `1`, minSdk `26`, targetSdk `35`; configured ABIs are `arm64-v8a`, `armeabi-v7a`, `x86_64`.
+- This is a **Debug** artifact, not a Release. No Release signing certificate or signer fingerprint was inspected; no Release APK was built. No install or runtime test was performed on the Poco X5 Pro. Do not advise replacing the existing installation until signing compatibility/data-preservation is established.
+- Non-blocking warnings observed: `actions/setup-java@v4` deprecation and Node 20 action-runtime deprecation for GitHub Actions dependencies.
+- Status:
+  1. **Implemented and CI-verified:** Persian speech-onset VAD integration; four focused VAD tests; 289/289 unit tests; APK assembly and three-ABI packaging check; lint with 0 errors.
+  2. **Built but not device-verified:** exact-run Debug APK and Persian barge-in path.
+  3. **Still outstanding:** physical Poco validation of AEC availability/activation, false interruption rate, interruption latency, preservation of Persian pre-roll, ASR decode after interruption and resumption; full end-to-end Persian ASR → LLM → TTS; Qwen/Tiny-Ava/Zipformer real inference and performance; Release signing/update compatibility; complete RTL/accessibility and battery/thermal checks.
+- Next action: prepare a safe, non-destructive Poco X5 Pro test of this exact Debug build and capture the installed app/build identity first. Do not uninstall or clear app data. Then validate Persian barge-in and the complete Persian conversation path before moving to Release signing.
