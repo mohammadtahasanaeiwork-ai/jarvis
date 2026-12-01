@@ -127,12 +127,17 @@ class PersianRealEngineTest {
     @Test
     fun realZipformerLoadsAndTranscribesPinnedPersianSpeech() {
         var lastProgress = -1
-        ModelDownloader.downloadPersianAsr(context) { progress ->
-            if (progress != lastProgress) {
-                println("PERSIAN_ASR_DOWNLOAD=$progress")
-                lastProgress = progress
-            }
-        }
+        ModelDownloader.downloadPersianAsr(
+            context,
+            progress = { progress ->
+                if (progress != lastProgress) {
+                    println("PERSIAN_ASR_DOWNLOAD=$progress")
+                    lastProgress = progress
+                }
+            },
+            // Robolectric's StatFs reports zero free bytes; the test filesystem is provisioned by CI.
+            availableBytesProvider = { 512L * 1024L * 1024L },
+        )
         assertTrue("downloaded Persian ASR assets failed SHA-256 verification", PersianAsrModel.verifyInstalled(context))
 
         val samples = readPcm16Mono16k(sample)

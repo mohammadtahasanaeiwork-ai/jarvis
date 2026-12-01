@@ -233,7 +233,17 @@ object ModelDownloader {
      * network errors and resumed with HTTP Range on the next attempt. The previous installed
      * model is not replaced until every asset has passed its size and cryptographic hash check.
      */
-    fun downloadPersianAsr(context: Context, progress: (Int) -> Unit) {
+    fun downloadPersianAsr(context: Context, progress: (Int) -> Unit) =
+        downloadPersianAsr(context, progress, availableBytesProvider = {
+            StatFs(context.filesDir.absolutePath).availableBytes
+        })
+
+    /** Injectable storage probe keeps the real download/inference test independent of Robolectric's fake StatFs. */
+    internal fun downloadPersianAsr(
+        context: Context,
+        progress: (Int) -> Unit,
+        availableBytesProvider: () -> Long,
+    ) {
         // Size/marker checks are only for UI. Re-hash every asset here so same-size corruption
         // is repaired instead of leaving the model permanently marked unavailable.
         if (PersianAsrModel.verifyInstalled(context)) {
@@ -242,7 +252,7 @@ object ModelDownloader {
         }
 
         val totalBytes = PersianAsrModel.totalBytes
-        requireAvailableStorage(context, totalBytes)
+        requireSufficientSpace(availableBytesProvider(), totalBytes)
 
         val target = PersianAsrModel.directory(context)
         val staging = File(target.parentFile, target.name + ".new")
