@@ -284,7 +284,7 @@
     <string name="voice_mana">Mana (स्वाभाविक)</string>
     <string name="voice_parisa">Parisa (वैकल्पिक)</string>
     <string name="persian_voice_not_downloaded">फ़ारसी आवाज़ का मॉडल अभी डाउनलोड नहीं हुआ है। Jarvis फिलहाल फ़ोन की आवाज़ का उपयोग करेगा।</string>
-    <string name="tiny_ava_slow">Tiny-Ava फ़ारसी आवाज़ तैयार कर रहा है। इसमें थोड़ा समय लग सकता है।</string>
+    <string name="tiny_ava_slow">इस फ़ोन पर Tiny-Ava को बोली के हर सेकंड को बनाने में %1$.1f सेकंड लगते हैं; वाक्यों के बीच रुक सकता है।</string>
     <string name="persian_voice_problem">फ़ारसी आवाज़ में समस्या: %1$s</string>
     <string name="item_persian_voice_title">फ़ारसी न्यूरल आवाज़</string>
     <string name="item_persian_voice_sub">Tiny-Ava v2 · लगभग 43 MB · ऑफ़लाइन</string>
