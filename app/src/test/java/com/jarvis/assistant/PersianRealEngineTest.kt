@@ -18,8 +18,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
 import java.time.Duration
-import javax.sound.sampled.AudioFormat
-import javax.sound.sampled.AudioSystem
 
 /**
  * Opt-in integration test using the real Sherpa-ONNX Linux JNI library and pinned Persian model.
@@ -56,34 +54,73 @@ class PersianRealEngineTest {
         return condition()
     }
 
-    /** Reads PCM16 mono WAV and linearly resamples it to the model's required 16 kHz. */
+    /** Reads RIFF/WAVE PCM16 mono without java.desktop (unavailable on Android's test compile classpath). */
     private fun readPcm16Mono16k(file: File): FloatArray {
-        AudioSystem.getAudioInputStream(file).use { input ->
-            val format = input.format
-            assertEquals("sample must be signed PCM", AudioFormat.Encoding.PCM_SIGNED, format.encoding)
-            assertEquals("sample must be mono", 1, format.channels)
-            assertEquals("sample must be 16-bit PCM", 16, format.sampleSizeInBits)
-            val bytes = input.readAllBytes()
-            assertTrue("sample WAV is empty or truncated", bytes.size >= 2 && bytes.size % 2 == 0)
-            val pcm = FloatArray(bytes.size / 2) { index ->
-                val first = bytes[index * 2].toInt() and 0xff
-                val second = bytes[index * 2 + 1].toInt() and 0xff
-                val value = if (format.isBigEndian) (first shl 8) or second else first or (second shl 8)
-                value.toShort() / 32768f
-            }
-            val sourceRate = format.sampleRate.toInt()
-            assertTrue("invalid WAV sample rate: $sourceRate", sourceRate > 0)
-            if (sourceRate == PersianAsrModel.SAMPLE_RATE) return pcm
+        val bytes = file.readBytes()
+        assertTrue("sample WAV is too small", bytes.size >= 44)
+        fun ascii(offset: Int, length: Int) = String(bytes, offset, length, Charsets.US_ASCII)
+        fun u16(offset: Int): Int =
+            (bytes[offset].toInt() and 0xff) or ((bytes[offset + 1].toInt() and 0xff) shl 8)
+        fun u32(offset: Int): Long =
+            (bytes[offset].toLong() and 0xff) or
+                ((bytes[offset + 1].toLong() and 0xff) shl 8) or
+                ((bytes[offset + 2].toLong() and 0xff) shl 16) or
+                ((bytes[offset + 3].toLong() and 0xff) shl 24)
 
-            val ratio = sourceRate.toDouble() / PersianAsrModel.SAMPLE_RATE
-            val outputSize = (pcm.size / ratio).toInt()
-            return FloatArray(outputSize) { index ->
-                val position = index * ratio
-                val left = position.toInt().coerceIn(0, pcm.lastIndex)
-                val right = (left + 1).coerceAtMost(pcm.lastIndex)
-                val fraction = (position - left).toFloat()
-                pcm[left] * (1f - fraction) + pcm[right] * fraction
+        assertEquals("RIFF header missing", "RIFF", ascii(0, 4))
+        assertEquals("WAVE header missing", "WAVE", ascii(8, 4))
+
+        var formatCode = -1
+        var channels = 0
+        var sampleRate = 0
+        var bitsPerSample = 0
+        var dataOffset = -1
+        var dataSize = 0
+        var offset = 12
+        while (offset + 8 <= bytes.size) {
+            val chunkName = ascii(offset, 4)
+            val chunkSize = u32(offset + 4)
+            val chunkStart = offset + 8
+            assertTrue("invalid WAV chunk size for $chunkName", chunkSize <= (bytes.size - chunkStart).toLong())
+            when (chunkName) {
+                "fmt " -> {
+                    assertTrue("WAV fmt chunk is too short", chunkSize >= 16)
+                    formatCode = u16(chunkStart)
+                    channels = u16(chunkStart + 2)
+                    sampleRate = u32(chunkStart + 4).toInt()
+                    bitsPerSample = u16(chunkStart + 14)
+                }
+                "data" -> {
+                    dataOffset = chunkStart
+                    dataSize = chunkSize.toInt()
+                }
             }
+            offset = chunkStart + chunkSize.toInt() + (chunkSize.toInt() and 1)
+        }
+
+        assertEquals("WAV must be uncompressed PCM", 1, formatCode)
+        assertEquals("WAV must be mono", 1, channels)
+        assertEquals("WAV must be 16-bit PCM", 16, bitsPerSample)
+        assertTrue("WAV sample rate is invalid: $sampleRate", sampleRate > 0)
+        assertTrue("WAV data chunk missing", dataOffset >= 0)
+        assertTrue("WAV data chunk is empty or truncated", dataSize >= 2 && dataSize % 2 == 0)
+
+        val pcm = FloatArray(dataSize / 2) { index ->
+            val position = dataOffset + index * 2
+            val value = (bytes[position].toInt() and 0xff) or (bytes[position + 1].toInt() shl 8)
+            value.toShort() / 32768f
+        }
+        println("PERSIAN_ASR_WAV_RATE=$sampleRate CHANNELS=$channels BITS=$bitsPerSample")
+        if (sampleRate == PersianAsrModel.SAMPLE_RATE) return pcm
+
+        val ratio = sampleRate.toDouble() / PersianAsrModel.SAMPLE_RATE
+        val outputSize = (pcm.size / ratio).toInt()
+        return FloatArray(outputSize) { index ->
+            val position = index * ratio
+            val left = position.toInt().coerceIn(0, pcm.lastIndex)
+            val right = (left + 1).coerceAtMost(pcm.lastIndex)
+            val fraction = (position - left).toFloat()
+            pcm[left] * (1f - fraction) + pcm[right] * fraction
         }
     }
 
