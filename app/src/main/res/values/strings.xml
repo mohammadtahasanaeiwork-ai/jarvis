@@ -122,11 +122,11 @@
     <string name="local_down">On-phone model (%1$s): not running. Jarvis starts it through Termux when needed.</string>
     <string name="mode_auto_hint">Short, simple questions use the model on your phone. Hard, current-events or Hindi questions use your cloud models when the internet works.</string>
     <string name="mode_online_hint">Cloud models first, the on-phone model if the internet is down.</string>
-    <string name="mode_offline_hint">AI answers use only the on-phone model. Persian speech recognition still uses the Android speech service and may use the internet.</string>
+    <string name="mode_offline_hint">AI answers and Persian speech recognition use only verified on-device models. Download the Persian speech model in Settings first; without it, Persian voice input is unavailable in Offline mode.</string>
     <string name="lang_hi_hint">Uses the Android Hindi/Hinglish speech service; availability and internet use depend on the installed recognizer. Wake word still works offline.</string>
     <string name="tts_fa_missing">A Persian text-to-speech voice is not installed or available. Install a Persian voice in Android settings or choose a compatible cloud voice.</string>
     <string name="offline_speech_unavailable">Offline speech recognition is not available for the selected language yet. Switch to Online or Auto mode, or type your command.</string>
-    <string name="lang_fa_hint">Persian speech recognition uses the Android speech service and may require internet. Spoken Persian replies require a Persian voice installed in Android text-to-speech, or a configured cloud voice.</string>
+    <string name="lang_fa_hint">Uses the downloaded on-device Persian Zipformer model when installed. Otherwise Auto or Online mode may use Android speech recognition, which can send audio off-device. For spoken Persian replies, download the Persian voice model or install a Persian system voice.</string>
     <string name="lang_en_hint">Offline recognition on your phone. English only.</string>
     <string name="models_title">Models</string>
     <string name="models_intro">Jarvis uses your primary model (★). Tap a model to edit it or make it primary.</string>
