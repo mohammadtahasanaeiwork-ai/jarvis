@@ -545,3 +545,23 @@ The next agent must inspect the repository before acting; this checkpoint is con
 2. After CI is green, prepare a controlled device test path for the Persian ASR and Tiny-Ava model downloads. Do not ask the user to delete/reinstall the currently installed app.
 3. Validate real model load and a short Persian utterance on Poco X5 Pro; capture latency, memory and recognition output.
 4. Then address Persian barge-in and persistent conversation behavior. Keep the existing English wake-word and streaming ASR paths intact.
+
+
+## 17. CI recovery and Persian ASR integration checkpoint — 2026-12-01
+
+- Recovered the live branch after interrupted work. Current source head before this checkpoint: `7ed15d60a4fda24a4c5779f82f265f23b4c12e92` on `persian-support`. No other branch/repository was created and `master`/the published `v0.1.5` tag were not changed.
+- CI #125 (`46609009781`) failed at lint, not at Kotlin compilation or unit tests. The actionable errors were invalid/missing format placeholders in the Hindi translation of `tiny_ava_slow` while SettingsFragment passed a speed argument. Corrected the resource entry; subsequent CI #127 validates the corrected tree.
+- CI #127 (`46609913530`) on source head `7ed15d60a4fda24a4c5779f82f265f23b4c12e92` completed successfully:
+  - Debug APK build: success.
+  - ABI packaging check: success; debug APK variants include `armeabi-v7a`, `arm64-v8a` (and the configured x86_64 universal/split packaging).
+  - Unit tests: **281 passed, 0 failures, 0 errors, 0 skipped** (51 test suites).
+  - Lint: **0 errors, 29 warnings**.
+  - Artifacts: debug APK ID `15468265219`; test/lint reports ID `15468490439`; screenshots ID `15468665298`. These are CI artifacts, not a release and not installed on the user's phone.
+  - Run URL: https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46609913530
+- Persian ASR work now present on the branch: immutable model manifest and integrity-checked resumable downloader; Settings download entry; sherpa-onnx 2.0.1 OfflineRecognizer wrapper; shared microphone capture path with bounded utterances (2.4 s trailing silence, 30 s maximum); off-thread decode; Persian orthography and wake-prefix cleanup. Automated coverage compiles this path and covers the downloader/manifest/text helpers.
+- **Important test boundary:** CI does not download the 110.4 MiB ASR assets, instantiate the recognizer with real files, decode real Persian speech, or measure Poco X5 Pro performance. These are still device/runtime validation tasks. Do not mark Persian offline speech as fully verified.
+- Status:
+  1. **Implemented with automated coverage:** downloader integrity/resume behavior; pinned model metadata; Persian post-processing and wake-prefix cleanup; OfflineRecognizer API compile; Settings/resource wiring; CI #127 green with 281/281 tests and lint 0 errors.
+  2. **Implemented, device validation pending:** real ASR model download/install/load/inference; Tiny-Ava TTS real model inference and spoken output; continuous Persian utterance capture and endpointing on device; Persian clock/date commands on device.
+  3. **Not completed:** verify Qwen2.5-1.5B real local inference and multi-turn context; Persian barge-in/echo behavior during TTS; end-to-end live Persian conversation; complete RTL/accessibility audit; Poco latency, memory, battery and thermal validation; update/install preservation test.
+- Next engineering step: review the full microphone/voice state machine for lifecycle and barge-in races, add focused automated tests where possible, then prepare a controlled device test path for downloading and validating the pinned ASR and Tiny-Ava models. Do not ask the user to uninstall or clear app data.
