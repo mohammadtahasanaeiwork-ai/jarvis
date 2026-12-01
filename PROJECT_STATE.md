@@ -485,6 +485,9 @@ The next agent must inspect the repository before acting; this checkpoint is con
 - Added frontend regression tests, an Apache-2.0 source license copy, third-party notices, and an immutable model manifest with exact source commit, model sizes and Git blob SHA-1 identifiers.
 - Source model pin: `mallahyari/tiny-ava@e980a0c3e777c5a05566f32d86349985beef2255`. TTS and G2P asset URLs are fixed to this immutable revision.
 - Frontend/manifest commit: `4cbb25272f7222af7e7b0079403e49bd65c63fc4`; follow-up fix for Kotlin URL interpolation and manifest tests: `e9dd2e67ff82f0a59f407640b4f9bc38b684c4e4`.
-- **Current validation pending:** CI run #85 is testing the frontend source, manifest and URL regression tests.
+- **CI #85 passed** (run `46548505951`): Debug APK build and ABI validation succeeded; **272 unit tests passed, 0 failures, 0 errors, 0 skipped**; Lint reported **29 warnings and 0 errors**. The report artifact is `15440057132`; the debug APK artifact is `15439902151` (166,722,700-byte ZIP, SHA-256 `e9412820713e2bf273c11197d472d3fd84b323ae5ab1aaba1326d636a2d14ebd`). Artifacts expire 2026-12-15.
 - **Not implemented yet:** ONNX Runtime Java adapter, model download and Git-blob verification, Persian TTS playback/Speaker routing, settings download/voice selection UI, Persian offline ASR integration, and Poco X5 Pro audio quality/performance tests.
 - Next: require CI #85 to pass; then implement the Tiny-Ava 24 kHz ONNX inference backend with verified atomic model downloads and connect it to the existing AudioOut/Speaker lifecycle. Preserve Kokoro for English and route Persian spans to Tiny-Ava. After TTS, integrate the pinned Persian Zipformer OfflineRecognizer for speech input.
+
+- CI #85 result URL: https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46548505951
+- Current frontend/manifest code head tested by CI: `e9dd2e67ff82f0a59f407640b4f9bc38b684c4e4`. The later checkpoint-only commit does not change application code.
