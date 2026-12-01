@@ -2,9 +2,12 @@ package com.jarvis.assistant.voice
 
 import android.content.Context
 import com.jarvis.assistant.CLOUD_VOICES
+import com.jarvis.assistant.R
 import com.jarvis.assistant.Settings
 import com.jarvis.assistant.ai.AiMode
 import com.jarvis.assistant.ai.Endpoints
+import com.jarvis.assistant.voice.persian.LanguageSpanSplitter
+import com.jarvis.assistant.voice.persian.TinyAvaModel
 
 interface VoiceEngine {
     /** Speak [text], replacing anything currently being said. [onDone] runs on the main thread. */
@@ -12,23 +15,25 @@ interface VoiceEngine {
     fun shutdown()
 }
 
-/**
- * The voice Jarvis talks with: a cloud voice or Kokoro when one is selected and available,
- * otherwise Android's built-in voice. If a cloud voice fails (no internet, bad key), that sentence
- * is spoken locally instead, so Jarvis never goes silent. Settings are read on every call.
- */
+/** Cloud or local neural voice, with an explicit Android TTS fallback when a model is unavailable. */
 class Speaker(context: Context) {
     private val app = context.applicationContext
     private val settings = Settings(app)
     private val system by lazy { SystemVoice(app) }
     private val cloud by lazy { CloudVoice() }
+
     private var usedSystem = false
     private var usedCloud = false
+    private var usedKokoro = false
+    private var usedTinyAva = false
     private var configurationError: String? = null
+
     /** Whether the current speech can report its loudness (everything except Android's voice). */
     @Volatile private var measurable = false
 
     val usingKokoro get() = settings.voiceEngine == "kokoro" && kokoroReady
+    val usingTinyAva get() = settings.voiceEngine != "system" &&
+        settings.speechLanguage == "fa" && TinyAvaTts.isInstalled(app) && !TinyAvaTts.failed
 
     private val kokoroReady get() = Kokoro.isInstalled(app) && !Kokoro.failed
 
@@ -40,11 +45,16 @@ class Speaker(context: Context) {
     /** The last problem with the chosen voice, for Settings. */
     val lastError: String?
         get() {
-            val engineError = if (usedSystem) system.lastLanguageError
-            else if (cloudConfig() != null || settings.voiceEngine in CLOUD_VOICES.map { it.id }) cloud.lastError
-            else Kokoro.lastError
-            return listOfNotNull(configurationError, engineError)
-                .filter { it.isNotBlank() }
+            val engineErrors = buildList {
+                if (usedCloud || settings.voiceEngine in CLOUD_VOICES.map { it.id }) {
+                    cloud.lastError?.takeIf { it.isNotBlank() }?.let(::add)
+                }
+                if (usedTinyAva) TinyAvaTts.lastError?.takeIf { it.isNotBlank() }?.let(::add)
+                if (usedKokoro) Kokoro.lastError?.takeIf { it.isNotBlank() }?.let(::add)
+                if (usedSystem) system.lastLanguageError?.takeIf { it.isNotBlank() }?.let(::add)
+            }
+            return (listOfNotNull(configurationError) + engineErrors)
+                .distinct()
                 .joinToString(" ")
                 .ifBlank { null }
         }
@@ -52,10 +62,14 @@ class Speaker(context: Context) {
     fun speak(text: String, onDone: () -> Unit = {}) {
         val config = cloudConfig()
         configurationError = null
+        usedSystem = false
+        usedCloud = false
+        usedKokoro = false
+        usedTinyAva = false
+        measurable = false
+
         if (settings.aiMode == AiMode.OFFLINE) {
-            if (settings.speechLanguage != "en") speakLocally(text, onDone)
-            else if (kokoroReady) Kokoro.speak(app, text, settings.kokoroSpeaker, settings.voiceSpeed, onDone)
-            else android.os.Handler(android.os.Looper.getMainLooper()).post(onDone)
+            speakLocally(text, onDone)
         } else if (config != null && Endpoints.secure(config.baseUrl)) {
             usedCloud = true
             measurable = true
@@ -67,39 +81,108 @@ class Speaker(context: Context) {
     }
 
     private fun speakLocally(text: String, onDone: () -> Unit) {
-        if (settings.speechLanguage != "en") {
-            usedSystem = true
-            measurable = false
-            system.speak(text, if (settings.speechLanguage == "fa") "fa-IR" else "hi-IN", onDone)
+        when (settings.speechLanguage) {
+            "fa" -> {
+                if (settings.voiceEngine == "system") {
+                    usedSystem = true
+                    system.speak(text, "fa-IR", onDone)
+                } else {
+                    val spans = LanguageSpanSplitter.split(
+                        text,
+                        defaultLang = LanguageSpanSplitter.Lang.FA,
+                    ).filter { it.text.isNotBlank() }
+                    speakPersianSpans(spans, 0, onDone)
+                }
+            }
+            "hi" -> {
+                usedSystem = true
+                system.speak(text, "hi-IN", onDone)
+            }
+            else -> {
+                if (kokoroReady && settings.voiceEngine != "system") {
+                    usedKokoro = true
+                    measurable = true
+                    Kokoro.speak(app, text, settings.kokoroSpeaker, settings.voiceSpeed, onDone)
+                } else {
+                    usedSystem = true
+                    system.speak(text, "en-US", onDone)
+                }
+            }
+        }
+    }
+
+    private fun speakPersianSpans(
+        spans: List<LanguageSpanSplitter.Span>,
+        index: Int,
+        onDone: () -> Unit,
+    ) {
+        if (index >= spans.size) {
+            onDone()
             return
         }
-        if (settings.aiMode == AiMode.OFFLINE) { speak(text, onDone); return }
-        // Kokoro when chosen, or as the fallback for a cloud voice; otherwise Android's voice.
-        if (kokoroReady && settings.voiceEngine != "system") {
-            measurable = true
-            Kokoro.speak(app, text, settings.kokoroSpeaker, settings.voiceSpeed, onDone)
-        } else {
-            usedSystem = true
-            measurable = false
-            system.speak(text, "en-US", onDone)
+        val span = spans[index]
+        val next: () -> Unit = { speakPersianSpans(spans, index + 1, onDone) }
+        when (span.lang) {
+            LanguageSpanSplitter.Lang.FA -> {
+                if (TinyAvaTts.isInstalled(app)) {
+                    usedTinyAva = true
+                    measurable = true
+                    TinyAvaTts.speak(app, span.text, settings.persianSpeaker, settings.voiceSpeed) {
+                        val error = TinyAvaTts.lastError
+                        if (!error.isNullOrBlank()) {
+                            configurationError = error
+                            usedSystem = true
+                            measurable = false
+                            system.speak(span.text, "fa-IR", next)
+                        } else {
+                            next()
+                        }
+                    }
+                } else {
+                    configurationError = app.getString(R.string.persian_voice_not_downloaded)
+                    usedSystem = true
+                    measurable = false
+                    system.speak(span.text, "fa-IR", next)
+                }
+            }
+            LanguageSpanSplitter.Lang.EN -> {
+                if (kokoroReady) {
+                    usedKokoro = true
+                    measurable = true
+                    Kokoro.speak(app, span.text, settings.kokoroSpeaker, settings.voiceSpeed, next)
+                } else {
+                    usedSystem = true
+                    measurable = false
+                    system.speak(span.text, "en-US", next)
+                }
+            }
         }
     }
 
-    /**
-     * Says that [text] will be spoken straight after the current speech, so the voice can make it
-     * meanwhile. Only Kokoro uses this; the other voices start quickly enough without it.
-     */
+    /** Prepare only the engines needed by the upcoming text. */
     fun prepare(text: String) {
-        if (cloudConfig() == null && kokoroReady && settings.voiceEngine != "system") {
-            Kokoro.prepare(app, text, settings.kokoroSpeaker, settings.voiceSpeed)
+        if (cloudConfig() != null || settings.voiceEngine == "system" || settings.speechLanguage == "hi") return
+        if (settings.speechLanguage == "fa" && TinyAvaTts.isInstalled(app)) TinyAvaTts.warmUp(app)
+        val kokoroText = if (settings.speechLanguage == "fa") {
+            LanguageSpanSplitter.split(text)
+                .filter { it.lang == LanguageSpanSplitter.Lang.EN }
+                .joinToString(" ") { it.text }
+        } else text
+        if (kokoroReady && kokoroText.isNotBlank()) {
+            Kokoro.prepare(app, kokoroText, settings.kokoroSpeaker, settings.voiceSpeed)
         }
     }
 
-    /** Load the voice now so the next reply starts without delay. */
-    fun warmUp() { if (usingKokoro) Kokoro.warmUp(app) }
+    /** Load local neural engines now so the next reply starts without delay. */
+    fun warmUp() {
+        if (settings.voiceEngine == "system") return
+        if (settings.speechLanguage == "fa" && TinyAvaTts.isInstalled(app)) TinyAvaTts.warmUp(app)
+        if (settings.speechLanguage != "hi" && kokoroReady) Kokoro.warmUp(app)
+    }
 
     fun stop() {
-        Kokoro.stop() // stops the shared speaker output, whichever voice is using it
+        TinyAvaTts.stop()
+        Kokoro.stop() // shared AudioOut; interrupts whichever voice is speaking
         if (usedCloud) cloud.stop()
         if (usedSystem) system.stop()
     }
@@ -109,6 +192,7 @@ class Speaker(context: Context) {
 
     fun shutdown() {
         stop()
+        TinyAvaTts.unload()
         if (usedSystem) system.shutdown()
     }
 }

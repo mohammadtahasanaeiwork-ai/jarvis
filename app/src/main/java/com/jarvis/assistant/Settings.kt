@@ -4,6 +4,7 @@ import android.content.Context
 import com.jarvis.assistant.ai.AiMode
 import com.jarvis.assistant.security.CredentialVault
 import com.jarvis.assistant.ai.Endpoints
+import com.jarvis.assistant.voice.persian.TinyAvaModel
 import okhttp3.OkHttpClient
 import org.json.JSONArray
 import org.json.JSONObject
@@ -246,6 +247,14 @@ class Settings(context: Context) {
     var kokoroSpeaker: Int
         get() = prefs.getInt("kokoro_sid", KOKORO_VOICES.first().sid)
         set(v) = prefs.edit().putInt("kokoro_sid", v).apply()
+
+    /** Tiny-Ava Persian voice: Mana is the default; Parisa is the alternate. */
+    var persianSpeaker: Int
+        get() = prefs.getInt("persian_speaker", TinyAvaModel.VOICE_MANA)
+        set(v) = prefs.edit().putInt(
+            "persian_speaker",
+            if (v == TinyAvaModel.VOICE_PARISA) v else TinyAvaModel.VOICE_MANA,
+        ).apply()
 
     var voiceSpeed: Float
         get() = prefs.getFloat("voice_speed", 1.0f)

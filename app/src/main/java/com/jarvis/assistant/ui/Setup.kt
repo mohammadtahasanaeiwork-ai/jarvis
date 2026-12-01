@@ -27,6 +27,8 @@ import com.jarvis.assistant.R
 import com.jarvis.assistant.accessibility.JarvisAccessibilityService
 import com.jarvis.assistant.databinding.ItemCheckBinding
 import com.jarvis.assistant.voice.Kokoro
+import com.jarvis.assistant.voice.TinyAvaTts
+import com.jarvis.assistant.voice.persian.TinyAvaModel
 import com.jarvis.assistant.voice.ModelDownloader
 import com.jarvis.assistant.voice.SpeechModel
 import com.jarvis.assistant.voice.WakeModel
@@ -47,6 +49,7 @@ object Setup {
         WAKE_WORD(R.drawable.ic_wave, R.string.item_wake_title, R.string.item_wake_sub, R.string.download, false),
         SPEECH(R.drawable.ic_mic, R.string.item_speech_title, R.string.item_speech_sub, R.string.download, false),
         VOICE(R.drawable.ic_voice, R.string.item_voice_title, R.string.item_voice_sub, R.string.download, false),
+        PERSIAN_VOICE(R.drawable.ic_voice, R.string.item_persian_voice_title, R.string.item_persian_voice_sub, R.string.download, false),
     }
 
     val PERMISSIONS: Array<String> = buildList {
@@ -61,6 +64,7 @@ object Setup {
         Item.WAKE_WORD -> WakeModel.isInstalled(context)
         Item.SPEECH -> SpeechModel.isInstalled(context)
         Item.VOICE -> Kokoro.isInstalled(context)
+        Item.PERSIAN_VOICE -> TinyAvaModel.isInstalled(context)
     }
 
     fun remaining(context: Context) = Item.entries.filter { !isDone(context, it) }
@@ -88,7 +92,7 @@ object Setup {
                     Toast.makeText(activity, R.string.toast_battery, Toast.LENGTH_LONG).show()
                 }
             }
-            Item.WAKE_WORD, Item.SPEECH, Item.VOICE -> Downloads.start(activity.applicationContext, item)
+            Item.WAKE_WORD, Item.SPEECH, Item.VOICE, Item.PERSIAN_VOICE -> Downloads.start(activity.applicationContext, item)
         }
     }
 
@@ -150,6 +154,7 @@ object Downloads {
             val error = try {
                 when (item) {
                     Setup.Item.VOICE -> ModelDownloader.downloadKokoro(context, report)
+                    Setup.Item.PERSIAN_VOICE -> ModelDownloader.downloadTinyAva(context, report)
                     Setup.Item.SPEECH -> ModelDownloader.downloadSpeech(context, report)
                     else -> ModelDownloader.downloadWakeWord(context, report)
                 }
@@ -157,6 +162,7 @@ object Downloads {
             } catch (e: Throwable) {
                 context.getString(R.string.download_failed, e.message ?: e.javaClass.simpleName)
             }
+            if (error == null && item == Setup.Item.PERSIAN_VOICE) TinyAvaTts.warmUp(context)
             if (error == null && item == Setup.Item.VOICE) {
                 val settings = com.jarvis.assistant.Settings(context)
                 Kokoro.prerender(context, settings.kokoroSpeaker, settings.voiceSpeed)
