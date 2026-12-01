@@ -70,6 +70,25 @@ Priority labels: `P0` critical, `P1` high potential, `P2` useful, `P3` explorato
 - **Next step:** Define a lightweight Jarvis use-case scoring rubric; no integration work required.
 - **Source:** https://www.simpson-associates.co.uk/what-we-do/ai-data-science/agentic-ai-consultants/
 
+
+### IDEA-003 — Modular Skill Engine (Hybrid Skills & Executable Capabilities)
+- **Status:** `INBOX`
+- **Priority:** `P1` (provisional)
+- **Origin:** User/assistant architecture discussion, 2026-12-01
+- **Type:** Core architecture / extensible capability system
+- **Concept:** Explore a modular Skill Engine for Jarvis. Each skill would be a separately defined, versioned capability package that can combine human-readable instructions and domain knowledge with executable tools/code, declared input/output schemas, dependencies, configuration and permission requirements. Jarvis Core would discover and select relevant skills for a task, invoke them through a stable interface, and coordinate multiple skills when needed.
+- **Potential user value:**
+  - Add new abilities without rewriting the central assistant or tightly coupling every feature to the Android app.
+  - Reuse the same skill definitions across different tasks and, where practical, across Android and a future desktop companion.
+  - Combine specialist capabilities (for example file management, research, system actions, coding, Persian language support and memory) into larger user-authorized workflows.
+  - Make each capability independently testable, updateable, disableable and auditable.
+- **Jarvis fit / possible architecture:** Introduce a provider-neutral Skill Engine behind Jarvis Core. A skill package could contain a manifest, instructions/knowledge, tool definitions, typed input/output schemas, executable adapter or script where appropriate, dependencies, version, tests and a permission policy. Keep orchestration separate from model providers: a local or cloud model may help interpret and plan, while deterministic code performs validated operations. Consider compatibility with established skill conventions (such as instruction-and-tool skill packages) rather than inventing a custom programming language immediately. A small domain-specific language should be considered only if real requirements cannot be expressed safely with manifests, schemas and existing code.
+- **Important boundaries:** Skills are not automatically trusted. Validate package origin, signatures/integrity, versions and dependencies; sandbox executable code where feasible; enforce least-privilege permissions per tool/action; treat skill instructions and external content as untrusted data; log execution; impose time/resource limits; support cancellation and rollback where possible. Require explicit user approval for consequential actions such as sending messages, purchases, account changes or deleting files. Do not allow a skill to expand its own permissions.
+- **Dependencies:** Stable skill manifest/schema; capability registry and resolver; tool invocation interface; permission/approval service; execution isolation; local skill storage and version management; test and audit framework. Android background/runtime restrictions and device resource limits must be evaluated.
+- **Evaluation required:** Compare existing skill/plugin formats and agent tool frameworks; determine what can run safely on Android; define package format and compatibility/version policy; assess sandbox options, signing/trust model, offline operation, storage/RAM/CPU cost and cross-device portability. Prototype one harmless local skill before considering a general-purpose plugin runtime.
+- **Next step:** Write a short architecture comparison for (1) instruction-only skills, (2) executable tool plugins and (3) a hybrid package; recommend the smallest secure design that fits Jarvis. Keep this as future research and do not interrupt the active Persian APK completion/release milestone.
+- **Source:** User/assistant conversation, 2026-12-01 (concept clarified as future Jarvis skills and capabilities; no external implementation selected).
+
 ## 5. Future-facing capability themes
 
 These are research directions, not commitments. Add individual ideas under section 4 when a concrete candidate or source appears.
