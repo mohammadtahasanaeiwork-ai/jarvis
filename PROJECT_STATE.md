@@ -2,7 +2,7 @@
 
 > Read this file first whenever continuing Jarvis in a new ChatGPT/AI session. This file is the project's durable handoff point. Do not restart discovery from scratch and do not create a second Jarvis project.
 
-**Last verified:** 2026-11-30  
+**Last verified:** 2026-12-01  
 **Repository:** `mohammadtahasanaeiwork-ai/jarvis`  
 **Canonical development branch:** `persian-support`  
 **Original upstream/base branch:** `master` (preserve; do not develop here)  
