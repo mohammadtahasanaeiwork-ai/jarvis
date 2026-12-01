@@ -27,6 +27,20 @@ object PersianAsrPostProcessor {
         Regex("منحصر\\s+به\\s+فرد(ی)?") to "منحصر${ZWNJ}به${ZWNJ}فرد$1",
     )
 
+    fun stripWakePrefix(raw: String, wakePhrase: String = ""): String {
+        var text = raw.trim()
+        if (wakePhrase.isNotBlank()) {
+            val custom = Regex("^" + Regex.escape(wakePhrase.trim()) + "[\\s،؛:,.!?-]*", RegexOption.IGNORE_CASE)
+            text = custom.replaceFirst(text, "")
+        }
+        val prefixes = listOf(
+            Regex("^(?:hey\\s+)?jarvis[\\s،؛:,.!?-]*", RegexOption.IGNORE_CASE),
+            Regex("^(?:هی\\s+)?جارویس[\\s،؛:,.!?-]*"),
+        )
+        prefixes.forEach { text = it.replaceFirst(text, "") }
+        return text.trim()
+    }
+
     fun process(raw: String): String {
         var text = raw.replace('ي', 'ی').replace('ك', 'ک')
         text = miSpace.replace(text) { match ->
