@@ -133,3 +133,29 @@ The tagged source was fetched and compared directly, rather than inferred from c
 **Decision:** Jarvis's Android sherpa dependency was upgraded from 1.13.8 to 2.0.1 in commit `108727f82f459a57504885899c3fdc1535e8e52c` on `persian-support`. Gradle verifies the AAR SHA-256 before accepting it. The optional real-engine test setup was updated to use the matching 2.0.1 Linux native runtime.
 
 **Validation status:** This is a dependency/API-enabling change, not Persian speech completion. CI must verify compilation, packaging, unit tests and lint after the upgrade. The model front-end, full model downloader, Persian ASR path and device tests remain incomplete. Do not treat the runtime upgrade alone as proof that Ava or Zipformer loads successfully.
+
+
+## 2026-12-01 — primary Persian TTS candidate: Tiny-Ava v2
+
+The leading Persian neural TTS candidate is now **Tiny-Ava v2**, rather than Geode Ava-82M. This is a technical selection for implementation, not a claim of device validation.
+
+Why it is preferred:
+- A public Android implementation already exists, including the Persian frontend and regression tests; this avoids the missing frontend specification/test-vector gap found with the Geode candidate.
+- TTS ONNX asset: 36,034,045 bytes (about 34.4 MiB); ByT5 Persian G2P encoder/decoder together: 8,765,358 bytes (about 8.4 MiB).
+- 24 kHz mono output matches Jarvis's existing audio output sample rate.
+- The frontend provides Persian normalization (Arabic/Persian character folding, half-space handling, numbers, times and percentages), ByT5 G2P, an 84-symbol IPA inventory, stress/ezafe handling, single-character keyboard pronunciation and Persian/English span splitting.
+- The model exposes Mana (voice ID 2) and Parisa (voice ID 0). Mana is the intended natural default; Parisa is retained as an alternate.
+- Author-reported CPU throughput is substantially faster than real time; this is not a Poco X5 Pro benchmark.
+
+Immutable upstream pin:
+- Repository: `mallahyari/tiny-ava`
+- Commit: `e980a0c3e777c5a05566f32d86349985beef2255`
+- TTS asset `tiny-ava-v2.onnx`: 36,034,045 bytes; Git blob SHA-1 `ae801508cd75ae8dae44c186a0c5c0af0f394e77`.
+- G2P encoder `g2p_encoder.onnx`: 3,459,754 bytes; Git blob SHA-1 `4552ee4941dd67ff3e4adb26e5c47787cd947b21`.
+- G2P decoder `g2p_decoder.onnx`: 5,305,604 bytes; Git blob SHA-1 `29d7ef2f6c8ca944d9ad655625e1d194a3b757a2`.
+- Frontend fingerprint from the model config: `33d3291d78b2f29ff5fdde148df7a0732ca8642c1b9da7bc3954e3b62021863d`.
+- The model weights are CC BY 4.0, the Persian G2P model is MIT, the Mana voice data is CC0-1.0, and the Android frontend source is Apache-2.0. See `docs/THIRD_PARTY_NOTICES.md`.
+
+The model's reference Android app uses ONNX Runtime 1.20.0. Jarvis currently has sherpa-onnx 2.0.1, built against ONNX Runtime 1.28.2; the planned Jarvis adapter must use a matching ONNX Runtime Java API and verify duplicate native-library packaging before enabling inference.
+
+**This milestone adds the tested Persian frontend source and immutable model manifest only.** The ONNX runtime adapter, verified model downloader, Speaker routing, settings UI, model inference, and Poco X5 Pro performance tests remain pending. Geode Ava remains a secondary candidate until its frontend rules and vectors are independently available and verified.
