@@ -6,6 +6,9 @@ on:
     paths-ignore:
       - 'PROJECT_STATE.md'
       - 'FUTURE_IDEAS.md'
+      - 'TASKS.md'
+      - 'docs/**'
+      - '.github/workflows/continuity.yml'
   pull_request:
   workflow_dispatch:
     inputs:
