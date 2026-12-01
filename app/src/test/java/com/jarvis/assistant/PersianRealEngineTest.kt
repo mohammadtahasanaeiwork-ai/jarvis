@@ -98,19 +98,37 @@ class PersianRealEngineTest {
             offset = chunkStart + chunkSize.toInt() + (chunkSize.toInt() and 1)
         }
 
-        assertEquals("WAV must be uncompressed PCM", 1, formatCode)
+        // The pinned Hugging Face fixture is IEEE-float WAV (format code 3), while
+        // ordinary Android recordings commonly use 16-bit integer PCM (format code 1).
+        // Decode both explicitly; do not reinterpret float samples as integer PCM.
+        assertTrue("WAV encoding must be PCM16 or IEEE float32 (format=$formatCode bits=$bitsPerSample)", 
+            (formatCode == 1 && bitsPerSample == 16) || (formatCode == 3 && bitsPerSample == 32))
         assertEquals("WAV must be mono", 1, channels)
-        assertEquals("WAV must be 16-bit PCM", 16, bitsPerSample)
         assertTrue("WAV sample rate is invalid: $sampleRate", sampleRate > 0)
         assertTrue("WAV data chunk missing", dataOffset >= 0)
-        assertTrue("WAV data chunk is empty or truncated", dataSize >= 2 && dataSize % 2 == 0)
+        val bytesPerSample = bitsPerSample / 8
+        assertTrue("WAV data chunk is empty or truncated", dataSize >= bytesPerSample && dataSize % bytesPerSample == 0)
 
-        val pcm = FloatArray(dataSize / 2) { index ->
-            val position = dataOffset + index * 2
-            val value = (bytes[position].toInt() and 0xff) or (bytes[position + 1].toInt() shl 8)
-            value.toShort() / 32768f
+        val pcm = FloatArray(dataSize / bytesPerSample) { index ->
+            val position = dataOffset + index * bytesPerSample
+            when (formatCode) {
+                1 -> {
+                    val value = (bytes[position].toInt() and 0xff) or ((bytes[position + 1].toInt() and 0xff) shl 8)
+                    value.toShort() / 32768f
+                }
+                3 -> {
+                    val bits = (bytes[position].toInt() and 0xff) or
+                        ((bytes[position + 1].toInt() and 0xff) shl 8) or
+                        ((bytes[position + 2].toInt() and 0xff) shl 16) or
+                        ((bytes[position + 3].toInt() and 0xff) shl 24)
+                    Float.fromBits(bits).also { value ->
+                        assertTrue("WAV contains a non-finite float sample at index $index", value.isFinite())
+                    }
+                }
+                else -> error("Unsupported WAV encoding: $formatCode")
+            }
         }
-        println("PERSIAN_ASR_WAV_RATE=$sampleRate CHANNELS=$channels BITS=$bitsPerSample")
+        println("PERSIAN_ASR_WAV_RATE=$sampleRate CHANNELS=$channels BITS=$bitsPerSample FORMAT=$formatCode")
         if (sampleRate == PersianAsrModel.SAMPLE_RATE) return pcm
 
         val ratio = sampleRate.toDouble() / PersianAsrModel.SAMPLE_RATE
