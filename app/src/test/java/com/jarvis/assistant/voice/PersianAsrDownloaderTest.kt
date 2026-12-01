@@ -61,6 +61,7 @@ class PersianAsrDownloaderTest {
         val destination = File(directory, asset.fileName)
         val partial = File(directory, asset.fileName + ".part")
         partial.writeText("old partial")
+        val initialPartialLength = partial.length()
         val server = MockWebServer()
         server.enqueue(MockResponse().setResponseCode(200).setBody(Buffer().write(payload)))
         server.start()
@@ -71,7 +72,7 @@ class PersianAsrDownloaderTest {
                 client = OkHttpClient(),
                 url = server.url("/model").toString(),
             )
-            assertEquals("bytes=" + partial.length().toString() + "-", server.takeRequest().getHeader("Range"))
+            assertEquals("bytes=" + initialPartialLength + "-", server.takeRequest().getHeader("Range"))
             assertArrayEquals(payload, destination.readBytes())
         } finally {
             server.shutdown()
