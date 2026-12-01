@@ -28,3 +28,18 @@ OldTargetApi remains a deliberate release-level decision: the app keeps targetSd
 StaticFieldLeak is narrowly annotated at the EmbeddedRuntime singleton field because the singleton stores only applicationContext; it never retains an Activity or Service context.
 
 The final warning count and test result must be updated from the next successful CI artifact, not inferred from this plan.
+
+
+## Verified native-build and APK baseline (CI #142)
+
+Run #142 on `9bc8c86e0be65bb8008963fb33b5e8da98b0ee75` completed a clean source rebuild with `NATIVE_CLEAN_BUILD=true`. The cache restore was deliberately invalidated by the build script before compilation. All three native binaries passed provenance and ELF validation, and their SHA-256 digests were also confirmed byte-for-byte inside the exact-run APKs:
+
+| ABI | Runtime SHA-256 | APK size | APK SHA-256 |
+| --- | --- | ---: | --- |
+| arm64-v8a | `84998fcdb3cfa64e408ca57e2a7cb819871d36628fde00ec968833258c795ba1` | 33,970,700 | `37d6a83c1cc287096f9af2137345090e15de51b44aa962e96e0a1fabfdcc3f7e` |
+| armeabi-v7a | `f359b5a99740b8460c624801da83edd54649c920cd6f53a11a51a820a5079bf8` | 31,951,528 | `aa8d9f5c2f3eed293f851e09d5a0c571134c54ecddcc7a179ca97652a91dcbd0 ` |
+| x86_64 | `21981793086e0ae32fd4ee204e959e4840a4d346dae73591f907a3c684d8cb10` | 36,374,910 | `f2fc25a4a89e6e195365be6873c2ad7e2af85fced7145c6d723ac920179be5e1` |
+
+Universal APK: 70,682,580 bytes; SHA-256 `468b9f8b0a2e8d68bb56b48f77ba429caae77d5a9578671e32dbf31554898fb4`. Its three embedded llama-server binaries match the native runtime digests above. The ARM64 and ARMv7 split APKs were also inspected and match their respective architecture.
+
+CI #142 reports artifact totals: 289 tests, 0 failures/errors/skips; Lint 29 warnings, 0 errors. The follow-up source/workflow remediation described above is newer than the tested SHA. The next push CI run is the acceptance gate for that remediation; do not infer a reduced warning count until its exact report artifact is parsed.
