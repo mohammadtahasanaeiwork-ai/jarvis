@@ -159,3 +159,7 @@ Immutable upstream pin:
 The model's reference Android app uses ONNX Runtime 1.20.0. Maven Central does not publish an Android Java API artifact at 1.28.2; the nearest published patch-line artifact is 1.28.0. Jarvis therefore uses the 1.28.0 Java API while packaging sherpa-onnx 2.0.1's 1.28.2 native `libonnxruntime.so` via an explicit pick-first rule. This patch-level JNI/C-API compatibility must be verified by real model inference before enabling the voice by default.
 
 **This milestone adds the tested Persian frontend source and immutable model manifest only.** The ONNX runtime adapter, verified model downloader, Speaker routing, settings UI, model inference, and Poco X5 Pro performance tests remain pending. Geode Ava remains a secondary candidate until its frontend rules and vectors are independently available and verified.
+
+## Real-model CI execution gate
+
+The opt-in integration test `PersianRealEngineTest.realZipformerLoadsAndTranscribesPinnedPersianSpeech` downloads the pinned Linux sherpa-onnx JNI runtime and a checksum-pinned Persian WAV fixture, then downloads and SHA-256-verifies the exact Zipformer model assets before native inference. It is intentionally expensive and runs only on a push whose commit message contains `[real-persian-asr]`; ordinary CI runs compile the test but do not execute it. To request a real inference run, include that marker in the commit message. A green ordinary CI run is not evidence that the Persian model was loaded or transcribed speech.
