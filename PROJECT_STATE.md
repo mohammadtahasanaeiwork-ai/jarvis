@@ -856,3 +856,39 @@ The next agent must inspect the repository before acting; this checkpoint is con
 ### Next action
 
 Inspect CI #161 run `46718747531`. Confirm that the storage-probe failure is resolved and that the integration test reaches the actual Zipformer load/transcription assertions. Download and inspect the dedicated report artifact and extract `PERSIAN_ASR_RESULT` and elapsed time from the test logs/report. If the run passes, continue with real Tiny-Ava TTS validation; then schedule the required Poco X5 Pro device checks. Do not install or uninstall APKs without a data/signature migration plan.
+
+
+## 28. Real Persian ASR inference reached; transcript-quality failure isolated — 2026-12-01
+
+### Live branch and workflow state
+
+- Canonical branch: `persian-support`; latest source commit remains `fc520676a78c9c50e8d20d51ba30967e21af5040` (`chore: keep continuity docs out of app build CI`). This commit changes only `.github/workflows/ci.yml` path-ignore entries; no app source changed.
+- CI #161: [run 46718747531](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46718747531), failed during the earlier real-ASR test attempt. See Section 27.
+- CI #162: [run 46719879960](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46719879960), exact source SHA `fec25220d6fb67e67088e2868e9b3fa9caf69815`, failed in the real-ASR integration test at `PersianRealEngineTest.kt:191`. Fixture setup, SHA-256-verified model download, native recognizer load and transcription all completed. The failure is an actual transcript-content mismatch, not a storage, download, JNI-load or compilation failure.
+- CI #163: [run 46720955215](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46720955215), head `fc520676a78c9c50e8d20d51ba30967e21af5040`, was still `in_progress` at the time of this checkpoint. Because its commit message does not contain `[real-persian-asr]`, the dedicated fixture and real-inference steps were skipped; this run cannot validate ASR inference. It is running the ordinary unit-test/lint path.
+
+### Exact CI #162 inference evidence
+
+- Dedicated report artifact: `real-persian-asr-test-report`, artifact ID `15527087266`; the XML report was downloaded and inspected.
+- The model loaded and decoded the pinned 12.12-second, 16 kHz mono IEEE-float WAV. Actual decode time reported: **208 ms** in the CI Linux test environment (not a Poco benchmark).
+- Exact output: `شکلات داغ در حد سانداره‌ای بلژیکی از آبیگاه گران‌قیمت ولی آنیمون باشند`.
+- The pinned model card's sample reference/output is: `شکلات داغ در حد استانداردهای بلژیکی است آبمیوه‌ها گران‌قیمت ولی عالی می‌باشند` (see https://huggingface.co/ramin-mahmoodi/persian-zipformer-asr).
+- The current assertion requires the exact words `شکلات`, `بلژیکی`, `آبمیوه`, and `گران`. It fails on `آبمیوه`, which was decoded as `آبیگاه`; other parts of the sentence also differ materially from the model card reference. Do not weaken or remove this assertion just to turn CI green.
+- The result proves the pinned model files can download, pass SHA-256 verification, load in sherpa-onnx and produce Persian text through Jarvis's Kotlin wrapper. It does **not** yet prove acceptable recognition accuracy. The 208 ms timing is CI-only and must not be presented as device latency.
+
+### Engineering diagnosis and next action
+
+1. Keep the failing reference-based test intact while diagnosing the accuracy gap.
+2. Compare Jarvis's Kotlin inference configuration and WAV/sample handling against the model author's pinned `transcribe.py` and exact sherpa-onnx runtime/API version. Jarvis currently uses sherpa-onnx Android AAR 1.13.8, `modified_beam_search`, `max_active_paths=4`, `numThreads=3`; the model card documents the same decoder method/path count but its reference execution environment may differ.
+3. Check sample decoding and waveform scaling, exact API argument semantics, model/token compatibility and post-processing. Establish a reproducible baseline against the upstream reference before changing model parameters or upgrading sherpa.
+4. If justified by evidence, test controlled alternatives (including a supported sherpa runtime upgrade or decoding parameters) against the same pinned fixture and reference transcript. Preserve the baseline output and compare normalized CER/WER; never replace real recognition with a mock or a permissive nonblank-only assertion.
+5. After a source fix, trigger the opt-in workflow with `[real-persian-asr]` in the commit message, wait for the real-inference step to execute, inspect its exact-run XML/log output, and only then record pass/fail. CI #163 is not that run.
+6. Once Linux real-inference quality is accepted, continue with the separate Tiny-Ava TTS inference test and then Poco X5 Pro device validation. No APK installation, uninstall or data clearing without the signing/data migration plan.
+
+### Current classification
+
+- **Source implemented:** pinned Persian Zipformer model, integrity checks, offline recognizer and real-model CI integration harness.
+- **CI verified:** fixture setup; SHA-256-verified model download; native recognizer load; actual transcription returned Persian text.
+- **CI acceptance:** **failed** because transcript quality does not match the pinned sample reference.
+- **Device verified:** none; Poco X5 Pro ASR and end-to-end voice remain untested.
+
