@@ -1,6 +1,7 @@
 package com.jarvis.assistant.voice
 
 import android.content.Context
+import android.os.StatFs
 import com.jarvis.assistant.voice.persian.GitBlobSha1
 import com.jarvis.assistant.voice.persian.PersianAsrModel
 import com.jarvis.assistant.voice.persian.TinyAvaModel
@@ -45,13 +46,14 @@ object ModelDownloader {
      * byte length, then atomically installs the complete model directory.
      */
     fun downloadTinyAva(context: Context, progress: (Int) -> Unit) {
+        val totalBytes = TinyAvaModel.assets.sumOf { it.sizeBytes }
+        requireAvailableStorage(context, totalBytes)
+
         val target = TinyAvaModel.directory(context)
         val staging = File(target.parentFile, target.name + ".new")
         val backup = File(target.parentFile, target.name + ".old")
         staging.deleteRecursively()
         if (!staging.mkdirs()) throw IOException("Could not create Tiny-Ava staging directory")
-
-        val totalBytes = TinyAvaModel.assets.sumOf { it.sizeBytes }
         var completedBytes = 0L
         var backupCreated = false
         var newModelInstalled = false
@@ -73,7 +75,7 @@ object ModelDownloader {
             }
             if (!staging.renameTo(target)) throw IOException("Could not atomically install Tiny-Ava")
             newModelInstalled = true
-            if (!TinyAvaModel.isInstalled(context)) throw IOException("Installed Tiny-Ava files failed final verification")
+            if (!TinyAvaModel.verifyInstalled(context)) throw IOException("Installed Tiny-Ava files failed final content-integrity verification")
 
             if (backupCreated) backup.deleteRecursively()
             progress(100)
@@ -84,6 +86,26 @@ object ModelDownloader {
         } finally {
             staging.deleteRecursively()
             if (backup.exists() && target.exists()) backup.deleteRecursively()
+        }
+    }
+
+    private const val DOWNLOAD_SPACE_RESERVE_BYTES = 32L * 1024L * 1024L
+
+    private fun requireAvailableStorage(context: Context, modelBytes: Long) {
+        val availableBytes = StatFs(context.filesDir.absolutePath).availableBytes
+        requireSufficientSpace(availableBytes, modelBytes)
+    }
+
+    internal fun requireSufficientSpace(
+        availableBytes: Long,
+        modelBytes: Long,
+        reserveBytes: Long = DOWNLOAD_SPACE_RESERVE_BYTES,
+    ) {
+        val requiredBytes = modelBytes + reserveBytes
+        if (availableBytes < requiredBytes) {
+            val requiredMb = (requiredBytes + 1_048_575L) / 1_048_576L
+            val availableMb = availableBytes.coerceAtLeast(0L) / 1_048_576L
+            throw IOException("Not enough free storage for the Persian model. Need at least $requiredMb MB including a safety reserve; $availableMb MB is available.")
         }
     }
 
@@ -104,6 +126,9 @@ object ModelDownloader {
             return
         }
 
+        val totalBytes = PersianAsrModel.totalBytes
+        requireAvailableStorage(context, totalBytes)
+
         val target = PersianAsrModel.directory(context)
         val staging = File(target.parentFile, target.name + ".new")
         val backup = File(target.parentFile, target.name + ".old")
@@ -111,7 +136,6 @@ object ModelDownloader {
             throw IOException("Could not create Persian ASR staging directory")
         }
 
-        val totalBytes = PersianAsrModel.totalBytes
         var completedBytes = 0L
         for (asset in PersianAsrModel.assets) {
             val destination = File(staging, asset.fileName)
@@ -139,8 +163,8 @@ object ModelDownloader {
             }
             if (!staging.renameTo(target)) throw IOException("Could not atomically install the Persian ASR model")
             newModelInstalled = true
-            if (!PersianAsrModel.isInstalled(context)) {
-                throw IOException("Installed Persian ASR model failed final verification")
+            if (!PersianAsrModel.verifyInstalled(context)) {
+                throw IOException("Installed Persian ASR model failed final content-integrity verification")
             }
             if (backupCreated) backup.deleteRecursively()
             progress(100)

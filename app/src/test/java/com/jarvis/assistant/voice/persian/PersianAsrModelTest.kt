@@ -25,7 +25,7 @@ class PersianAsrModelTest {
                 .joinToString("") { "%02x".format(it) }
             val asset = PersianAsrModel.Asset("fixture", payload.size.toLong(), sha256 = digest)
             org.junit.Assert.assertTrue(PersianAsrModel.verifyAsset(asset, file))
-            file.appendText("corrupt")
+            file.writeBytes("persian zipformer fixturE".toByteArray())
             org.junit.Assert.assertFalse(PersianAsrModel.verifyAsset(asset, file))
         } finally {
             file.delete()
@@ -44,7 +44,7 @@ class PersianAsrModelTest {
                 gitBlobSha1 = GitBlobSha1.hash(file),
             )
             org.junit.Assert.assertTrue(PersianAsrModel.verifyAsset(asset, file))
-            file.writeText("tampered")
+            file.writeText("token fixturE")
             org.junit.Assert.assertFalse(PersianAsrModel.verifyAsset(asset, file))
         } finally {
             file.delete()

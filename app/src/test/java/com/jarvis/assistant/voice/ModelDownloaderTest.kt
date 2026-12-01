@@ -28,6 +28,16 @@ class ModelDownloaderTest {
     }
 
     @Test
+    fun rejectsDownloadsWithoutRequiredSpaceAndSafetyReserve() {
+        ModelDownloader.requireSufficientSpace(132L, 100L, 32L)
+        val error = runCatching {
+            ModelDownloader.requireSufficientSpace(131L, 100L, 32L)
+        }.exceptionOrNull()
+        assertTrue(error is java.io.IOException)
+        assertTrue(error?.message?.contains("Not enough free storage") == true)
+    }
+
+    @Test
     fun unpacksKokoroLayoutWithoutTopFolder() {
         val archive = tarBz2(
             "kokoro-int8-en-v0_19/" to null,
