@@ -115,6 +115,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
 
     // Command state, touched by the audio thread and main thread.
     private val lock = Any()
+    private val sessionGate = VoiceSessionGate()
     private var command: CommandSession? = null
     private var persianCommand: PersianCommandSession? = null
 
@@ -264,11 +265,12 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
      * within [silenceTimeoutMs]. Requires the speech model ([canTranscribe]).
      */
     fun listenForCommand(silenceTimeoutMs: Long = 7000, onResult: (String?) -> Unit) {
-        val asr = recognizer ?: run { onResult(null); return }
+        val token = sessionGate.begin()
+        val asr = recognizer ?: run { if (sessionGate.isCurrent(token)) onResult(null); return }
         synchronized(lock) {
             command?.stream?.release()
             persianCommand = null
-            command = CommandSession(asr.createStream(""), silenceTimeoutMs, onResult, echoToStrip, capturedPhrase).apply {
+            command = CommandSession(token, asr.createStream(""), silenceTimeoutMs, onResult, echoToStrip, capturedPhrase).apply {
                 pending.addAll(afterWake)
             }
             afterWake.clear()
@@ -290,11 +292,12 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
 
     /** Uses the existing microphone stream so speech immediately following the wake word is not lost. */
     fun listenForPersianCommand(asr: PersianOfflineAsr, silenceTimeoutMs: Long = 7000, onResult: (String?) -> Unit) {
-        if (!asr.canTranscribe) { onResult(null); return }
+        val token = sessionGate.begin()
+        if (!asr.canTranscribe) { if (sessionGate.isCurrent(token)) onResult(null); return }
         synchronized(lock) {
             command?.stream?.release()
             command = null
-            val session = PersianCommandSession(asr, silenceTimeoutMs, onResult, capturedPhrase)
+            val session = PersianCommandSession(token, asr, silenceTimeoutMs, onResult, capturedPhrase)
             session.audio.addAll(afterWake)
             session.samples = session.audio.sumOf { it.size.toLong() }
             session.speechStarted = session.audio.isNotEmpty()
@@ -308,6 +311,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     }
 
     fun cancelCommand() {
+        sessionGate.cancel()
         synchronized(lock) {
             command?.stream?.release()
             command = null
@@ -319,7 +323,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         }
     }
 
-    private class CommandSession(val stream: OnlineStream, val silenceTimeoutMs: Long, val onResult: (String?) -> Unit, val echo: Set<String>?, val wakePhrase: String) {
+    private class CommandSession(val token: Long, val stream: OnlineStream, val silenceTimeoutMs: Long, val onResult: (String?) -> Unit, val echo: Set<String>?, val wakePhrase: String) {
         val pending = ArrayList<FloatArray>()
         var text = ""
         var samples = 0L
@@ -327,6 +331,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     }
 
     private class PersianCommandSession(
+        val token: Long,
         val asr: PersianOfflineAsr,
         val silenceTimeoutMs: Long,
         val onResult: (String?) -> Unit,
@@ -474,6 +479,9 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                             offset += chunk.size
                         }
                         persianSession.asr.transcribe(utterance) { raw ->
+                            // Decode may finish after the user cancelled or started another turn.
+                            // A stale result must never enter JarvisService's conversation queue.
+                            if (!sessionGate.isCurrent(persianSession.token)) return@transcribe
                             muted = false
                             val text = PersianAsrPostProcessor.stripWakePrefix(raw.orEmpty(), persianSession.wakePhrase)
                                 .takeIf { it.isNotBlank() }
@@ -657,7 +665,10 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         synchronized(lock) { if (command === session) command = null }
         session.stream.release()
         val result = text.ifEmpty { null }
-        main.post { session.onResult(result) }
+        main.post {
+            // Cancellation/new-turn may race the main-thread delivery after native decoding.
+            if (sessionGate.isCurrent(session.token)) session.onResult(result)
+        }
     }
 
     companion object {
