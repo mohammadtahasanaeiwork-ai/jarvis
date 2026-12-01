@@ -313,7 +313,8 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     fun cancelCommand() {
         synchronized(lock) {
             sessionGate.cancel()
-            command?.let { old -> synchronized(old) { old.stream.release() } }
+            muted = false
+            command?.let(::releaseCommandSession)
             command = null
             persianCommand = null
             capturing = false
