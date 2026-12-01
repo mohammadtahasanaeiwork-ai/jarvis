@@ -806,3 +806,29 @@ The next agent must inspect the repository before acting; this checkpoint is con
 1. Build a reproducible real-model inference test path for Persian Zipformer and Tiny-Ava, using the exact pinned assets and checking actual tensor input/output contracts.
 2. Run the required device test on Poco X5 Pro: offline model download, ASR transcription, TTS playback, bilingual routing, barge-in, latency, RAM and thermal behavior.
 3. Only after Stage One passes, proceed to Qwen live conversation and later UI/Release work.
+
+## 26. Real Persian Zipformer CI test activation — 2026-12-01
+
+### Live recovery and CI audit
+
+- Canonical branch before this work was `persian-support` at `466dc474c93d5d968c45019714e6cf32eba627a4`. No parallel branch/repository was created; `master` was not changed.
+- CI #158, run `46713957587`, exact SHA `bef6fb9faeb65923f756c71cabbb5ccbb2e001dd`, failed at `:app:compileDebugUnitTestKotlin`. The real ASR test imported `javax.sound.sampled.AudioSystem/AudioFormat`, which are unavailable on the Android test compile classpath. The resulting errors included unresolved `sound`, `AudioSystem`, `AudioFormat`, and the reported `Function invocation 'format(...)' expected`. APK assembly had succeeded; unit tests/lint were skipped after test compilation failed.
+- Commit `466dc474c93d5d968c45019714e6cf32eba627a4` replaces java.desktop WAV decoding with a bounded RIFF/WAVE PCM16 mono reader and linearly resamples to 16 kHz.
+- CI #159, run `46714665338`, exact SHA `466dc474c93d5d968c45019714e6cf32eba627a4`, completed successfully: Debug APK build/ABI validation and the ordinary unit-test/lint task passed. Artifacts: `jarvis-debug-apk` ID `15522229481` (ZIP 170,814,266 bytes; digest `c3b22b63ece65092b4415c5e508ae7fd530889c72b4a07b7ed88bbd8eff3a477`); `test-and-lint-reports` ID `15523134722`; `screenshots` ID `15523892837`.
+- **Critical test-coverage distinction:** CI #159 did NOT execute real Persian model inference. Workflow `.github/workflows/ci.yml` gates fixture setup and `./gradlew testDebugUnitTest -PrealPersian` on a push commit message containing `[real-persian-asr]`. Commit `466dc474` did not contain that marker; job steps 17–19 (fixture setup, real Zipformer inference, dedicated report upload) were skipped. Thus #159 proves the corrected test source compiles and ordinary tests/lint pass, but it does not prove that the real model downloaded, loaded, or transcribed speech.
+
+### Corrective action taken
+
+- Updated `docs/PERSIAN_SPEECH_ENGINE.md` to document the real-model CI execution gate and the distinction between ordinary green CI and actual inference.
+- Created commit `f781813eb127eb603fb2879ba5c93723cb390625` with message `test: execute pinned Persian Zipformer inference [real-persian-asr]` on the same canonical branch. This marker is intended to activate the already-defined fixture and real-inference workflow steps. At checkpoint writing, the new push run had not yet been observed to complete; do not infer its outcome from the empty commit-status response.
+
+### Stage-one classification
+
+- **Implemented in source:** pinned Persian Zipformer assets, SHA-256 integrity checks, offline recognizer wrapper, bounded utterance decoding path, and opt-in real-model integration test with a pinned Persian WAV sample.
+- **CI-verified:** compile fix for the real test, Debug APK build, ordinary unit tests and lint in #159.
+- **Not yet CI-verified:** actual Linux JNI inference using the pinned Persian model; pending the workflow triggered by commit `f781813`.
+- **Not device-verified:** download/load/transcription on Poco X5 Pro, recognition quality, latency, memory, thermals, microphone capture, Tiny-Ava synthesis/playback and end-to-end voice conversation.
+
+### Next action
+
+- Inspect the push workflow triggered by `f781813eb127eb603fb2879ba5c93723cb390625`. Confirm that fixture setup and real Zipformer inference actually ran (not skipped), inspect the dedicated test report and transcription output, and fix any native/model/runtime failures. Only after CI real inference succeeds should the remaining device validation be scheduled. Preserve the existing installed app and its data.
