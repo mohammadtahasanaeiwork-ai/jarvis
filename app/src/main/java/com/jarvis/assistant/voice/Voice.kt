@@ -7,7 +7,6 @@ import com.jarvis.assistant.Settings
 import com.jarvis.assistant.ai.AiMode
 import com.jarvis.assistant.ai.Endpoints
 import com.jarvis.assistant.voice.persian.LanguageSpanSplitter
-import com.jarvis.assistant.voice.persian.TinyAvaModel
 
 interface VoiceEngine {
     /** Speak [text], replacing anything currently being said. [onDone] runs on the main thread. */
@@ -87,10 +86,16 @@ class Speaker(context: Context) {
                     usedSystem = true
                     system.speak(text, "fa-IR", onDone)
                 } else {
-                    val spans = LanguageSpanSplitter.split(
-                        text,
-                        defaultLang = LanguageSpanSplitter.Lang.FA,
-                    ).filter { it.text.isNotBlank() }
+                    // In Persian mode, a wholly Latin sentence still belongs to the selected
+                    // Persian voice. Only mixed Persian+Latin sentences are split by script.
+                    val spans = if (containsPersianScript(text)) {
+                        LanguageSpanSplitter.split(
+                            text,
+                            defaultLang = LanguageSpanSplitter.Lang.FA,
+                        ).filter { it.text.isNotBlank() }
+                    } else {
+                        listOf(LanguageSpanSplitter.Span(LanguageSpanSplitter.Lang.FA, text))
+                    }
                     speakPersianSpans(spans, 0, onDone)
                 }
             }
@@ -109,6 +114,11 @@ class Speaker(context: Context) {
                 }
             }
         }
+    }
+
+    private fun containsPersianScript(text: String): Boolean = text.any { ch ->
+        ch in '\u0600'..'\u06FF' || ch in '\u0750'..'\u077F' ||
+            ch in '\uFB50'..'\uFDFF' || ch in '\uFE70'..'\uFEFF'
     }
 
     private fun speakPersianSpans(
