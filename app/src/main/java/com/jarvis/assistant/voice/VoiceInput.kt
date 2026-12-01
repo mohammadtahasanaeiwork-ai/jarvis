@@ -22,6 +22,7 @@ import com.k2fsa.sherpa.onnx.OnlineRecognizer
 import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
+import com.jarvis.assistant.voice.persian.PersianAsrPostProcessor
 import java.io.File
 
 /** The "Hey Jarvis" keyword model: a 17 MB download, of which only ~5 MB of int8 files are kept. */
@@ -115,6 +116,10 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     // Command state, touched by the audio thread and main thread.
     private val lock = Any()
     private var command: CommandSession? = null
+    private var persianCommand: PersianCommandSession? = null
+
+    /** Keep buffering the wake-to-command audio when a local utterance-level recognizer is selected. */
+    @Volatile var captureForOfflineAsr = false
 
     /** Text recognised so far in the current command, or "" when not transcribing. */
     val partialText: String get() = synchronized(lock) { command?.text.orEmpty() }
@@ -232,7 +237,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
 
     /** Opens the microphone and starts listening (for the wake word, and for commands when asked). */
     fun start() {
-        if (released || running || (spotter == null && recognizer == null)) return
+        if (released || running || (spotter == null && recognizer == null && persianCommand == null)) return
         running = true
         val gen = ++generation
         thread = Thread({ loop(gen) }, "jarvis-mic").apply { start() }
@@ -262,8 +267,9 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         val asr = recognizer ?: run { onResult(null); return }
         synchronized(lock) {
             command?.stream?.release()
+            persianCommand = null
             command = CommandSession(asr.createStream(""), silenceTimeoutMs, onResult, echoToStrip, capturedPhrase).apply {
-                pending.addAll(afterWake) // replay what was said right after the wake word
+                pending.addAll(afterWake)
             }
             afterWake.clear()
             capturing = false
@@ -273,8 +279,35 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         start()
     }
 
+    /** Uses the existing microphone stream so speech immediately following the wake word is not lost. */
+    fun listenForPersianCommand(asr: PersianOfflineAsr, silenceTimeoutMs: Long = 7000, onResult: (String?) -> Unit) {
+        if (!asr.canTranscribe) { onResult(null); return }
+        synchronized(lock) {
+            command?.stream?.release()
+            command = null
+            val session = PersianCommandSession(asr, silenceTimeoutMs, onResult, capturedPhrase)
+            session.audio.addAll(afterWake)
+            session.samples = session.audio.sumOf { it.size.toLong() }
+            session.speechStarted = session.audio.isNotEmpty()
+            afterWake.clear()
+            capturedPhrase = ""
+            echoToStrip = null
+            capturing = true
+            persianCommand = session
+        }
+        start()
+    }
+
     fun cancelCommand() {
-        synchronized(lock) { command?.stream?.release(); command = null; capturing = false; afterWake.clear(); echoToStrip = null; capturedPhrase = "" }
+        synchronized(lock) {
+            command?.stream?.release()
+            command = null
+            persianCommand = null
+            capturing = false
+            afterWake.clear()
+            echoToStrip = null
+            capturedPhrase = ""
+        }
     }
 
     private class CommandSession(val stream: OnlineStream, val silenceTimeoutMs: Long, val onResult: (String?) -> Unit, val echo: Set<String>?, val wakePhrase: String) {
@@ -282,6 +315,18 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
         var text = ""
         var samples = 0L
         var lastChangeAt = 0L
+    }
+
+    private class PersianCommandSession(
+        val asr: PersianOfflineAsr,
+        val silenceTimeoutMs: Long,
+        val onResult: (String?) -> Unit,
+        val wakePhrase: String,
+    ) {
+        val audio = ArrayList<FloatArray>()
+        var samples = 0L
+        var trailingSilenceSamples = 0L
+        var speechStarted = false
     }
 
     private enum class MicExit { STOPPED, NO_PERMISSION, FAILED, BLOCKED, RESTART }
@@ -402,10 +447,38 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                 this.level = (level * 8).coerceAtMost(1f)
                 if (level > maxOf(MIN_SPEECH_LEVEL, noiseFloor * gain * 3)) speechSinceWake = true
 
+                val persianSession = synchronized(lock) { persianCommand }
+                if (persianSession != null) {
+                    if (feedPersianCommand(persianSession, samples, level)) {
+                        synchronized(lock) {
+                            if (persianCommand === persianSession) {
+                                persianCommand = null
+                                capturing = false
+                            }
+                        }
+                        muted = true
+                        val total = persianSession.audio.sumOf { it.size }
+                        val utterance = FloatArray(total)
+                        var offset = 0
+                        persianSession.audio.forEach { chunk ->
+                            chunk.copyInto(utterance, offset)
+                            offset += chunk.size
+                        }
+                        persianSession.asr.transcribe(utterance) { raw ->
+                            muted = false
+                            val text = PersianAsrPostProcessor.stripWakePrefix(raw.orEmpty(), persianSession.wakePhrase)
+                                .takeIf { it.isNotBlank() }
+                            persianSession.onResult(text)
+                        }
+                    }
+                    continue
+                }
+
                 val (session, backlog) = synchronized(lock) {
                     val c = command
                     if (c == null && capturing) {
-                        if (afterWake.size < 50) afterWake += samples // up to 5 s
+                        val maxBufferedChunks = if (captureForOfflineAsr) MAX_COMMAND_MS.toInt() / 100 else 50
+                        if (afterWake.size < maxBufferedChunks) afterWake += samples
                         return@synchronized null to null
                     }
                     c to c?.pending?.toList()?.also { c.pending.clear() }
@@ -444,7 +517,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                                 afterWake.clear()
                                 capturedPhrase = if (hit == "CUSTOM") phrase else ""
                                 afterWake.addAll(recent) // includes "Jarvis" itself; clean() strips it from the text
-                                capturing = recognizer != null
+                                capturing = recognizer != null || captureForOfflineAsr
                             }
                             recent.clear()
                             speechSinceWake = false
@@ -531,6 +604,24 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             if (kws.getResult(stream).keyword == "STOP") { kws.reset(stream); return true }
         }
         return false
+    }
+
+    private fun feedPersianCommand(session: PersianCommandSession, samples: FloatArray, level: Float): Boolean {
+        session.audio += samples
+        session.samples += samples.size
+        val threshold = maxOf(MIN_SPEECH_LEVEL, noiseFloor * gain * 3f)
+        if (level > threshold) {
+            session.speechStarted = true
+            session.trailingSilenceSamples = 0L
+        } else if (session.speechStarted) {
+            session.trailingSilenceSamples += samples.size
+        }
+
+        val elapsedMs = session.samples * 1000L / SAMPLE_RATE
+        val quietMs = session.trailingSilenceSamples * 1000L / SAMPLE_RATE
+        return (session.speechStarted && quietMs >= PERSIAN_END_OF_SPEECH_MS) ||
+            (!session.speechStarted && elapsedMs >= session.silenceTimeoutMs) ||
+            elapsedMs >= MAX_COMMAND_MS
     }
 
     private fun feedCommand(session: CommandSession, samples: FloatArray) {
@@ -620,6 +711,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
 
         private fun rms(x: FloatArray) = MicGain.rms(x)
         private const val MAX_COMMAND_MS = 20_000L
+        private const val PERSIAN_END_OF_SPEECH_MS = 2_000L
 
         private val LEADING_YES = Regex("^(?i)yes[,.!?]*\\s+")
 
