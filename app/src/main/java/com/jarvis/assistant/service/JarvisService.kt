@@ -470,6 +470,7 @@ class JarvisService : Service() {
     private fun listen(promptIfQuiet: Boolean, followUp: Boolean = false, interrupted: Boolean = false) {
         if (!settings.voiceEnabled) { state = State.IDLE; resumeListening(); return }
         if (settings.speechLanguage == "fa" && PersianAsrModel.isInstalled(this) && !persianAsr.canTranscribe) {
+            voice.bufferForPersianAsr()
             state = State.LISTENING_COMMAND
             update("Loading Persian offline speech recognition…")
             persianAsr.load { error ->
