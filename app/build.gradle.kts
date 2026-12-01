@@ -14,6 +14,9 @@ android {
         applicationId = "com.jarvis.assistant"
         minSdk = 26
         targetSdk = 35
+        ndk {
+            abiFilters += setOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
         versionCode = 1
         versionName = "0.1.0"
     }
@@ -86,7 +89,7 @@ android {
     packaging {
         jniLibs {
             pickFirsts += "**/libonnxruntime.so" // sherpa-onnx and the ONNX Runtime Java API share the same 1.28.2 native runtime.
-            excludes += "**/x86/*.so" // The speech AAR also contains 32-bit x86.
+            excludes += setOf("**/x86/**", "lib/x86/**") // Keep the universal APK limited to the three supported ABIs.
             useLegacyPackaging = true // compress native libraries: much smaller APK to sideload
         }
         resources {
