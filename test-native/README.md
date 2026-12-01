@@ -1,7 +1,28 @@
 Optional files for the real-engine tests (`RealEngineTest`). Not committed.
 
-    curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/v1.13.8/sherpa-onnx-v1.13.8-linux-x64-jni.tar.bz2 && tar xjf sherpa-onnx-v1.13.8-linux-x64-jni.tar.bz2
-    mkdir models && cd models
-    curl -L -o kokoro.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-en-v0_19.tar.bz2
-    curl -L -o kws.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2
-    curl -L -o asr.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06.tar.bz2
+Download and unpack the matching sherpa-onnx 2.0.1 Linux x64 JNI runtime:
+
+```bash
+curl -LO https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.1/sherpa-onnx-native-lib-linux-x64-2.0.1.jar
+mkdir -p sherpa-onnx-v2.0.1-linux-x64-jni
+unzip -o sherpa-onnx-native-lib-linux-x64-2.0.1.jar -d sherpa-onnx-v2.0.1-linux-x64-jni
+```
+
+The extracted directory must contain the JNI shared libraries under
+`sherpa-onnx-v2.0.1-linux-x64-jni/lib`, as expected by the Gradle real-engine
+test configuration.
+
+Download the existing English fixtures:
+
+```bash
+mkdir models && cd models
+curl -L -o kokoro.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-en-v0_19.tar.bz2
+curl -L -o kws.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models/sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2
+curl -L -o asr.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-streaming-zipformer-en-kroko-2025-08-06.tar.bz2
+```
+
+Then run:
+
+```bash
+./gradlew testDebugUnitTest -Preal
+```
