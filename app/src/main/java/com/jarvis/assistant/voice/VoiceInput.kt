@@ -75,6 +75,11 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     /** Called on the main thread when the microphone stopped working and is being reopened (problem is "failed" or "blocked"), or "ok" once it recovered. */
     @Volatile var onMicProblem: ((problem: String, attempts: Int) -> Unit)? = null
 
+    /** Persian speech can interrupt through conservative VAD when the verified local ASR model is installed. */
+    @Volatile var persianBargeInEnabled = false
+    private val bargeInVad = BargeInVad()
+    @Volatile private var echoCancellationActive = false
+
     /** While true, microphone audio is ignored (Jarvis is talking and mustn't hear itself). */
     @Volatile var muted = false
 
@@ -143,6 +148,13 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
 
     val canTranscribe get() = recognizer != null
 
+    /** Whether interruption can be detected for the active speech language. */
+    val canDetectBargeIn: Boolean
+        get() = recognizer != null || (
+            persianBargeInEnabled && captureForOfflineAsr && echoCancellation &&
+                AcousticEchoCanceler.isAvailable()
+        )
+
     /** Whether the microphone is open. */
     val isListening get() = running
     val hasWakeWord get() = spotter != null
@@ -159,12 +171,14 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             words(spoken).any { it.length >= 4 && editDistance(it, "jarvis") <= 1 }
         speakingSaysStop = soundsLikeStop(spoken)
         speakingWords = words(spoken).toSet()
+        bargeInVad.reset()
         muted = false
     }
 
     fun stopListeningWhileSpeaking() {
         speakingWords = null
         onBargeIn = null
+        bargeInVad.reset()
     }
 
     /** Loads whichever models are installed. Calls [ready] on the main thread with an error message or null. */
@@ -427,6 +441,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             if (withEcho) echoCanceller = runCatching {
                 if (AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(record.audioSessionId)?.apply { enabled = true } else null
             }.getOrNull()
+            echoCancellationActive = echoCanceller?.enabled == true
             if (record.state != AudioRecord.STATE_INITIALIZED) return MicExit.FAILED
             record.startRecording()
             val pcm = ShortArray(SAMPLE_RATE / 10) // 100 ms
@@ -517,7 +532,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
                 if (capturing) continue
                 recent.addLast(samples)
                 while (recent.size > 15) recent.removeFirst()
-                if (checkBargeIn(samples)) continue
+                if (checkBargeIn(samples, level)) continue
                 val kws = spotter
                 if (kws != null && wakeEnabled && !(speakingWords != null && speakingSaysName)) {
                     val phrase = customWakePhrase
@@ -558,6 +573,7 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             runCatching { record?.stop() }
             record?.release()
             echoCanceller?.release()
+            echoCancellationActive = false
             wakeStream?.release()
             echoStream?.release(); echoStream = null; echoFor = null
             stopStream?.release(); stopStream = null
@@ -570,18 +586,20 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
      * saying. Words Jarvis isn't saying mean the user is talking: their audio is kept for the
      * command and [onBargeIn] fires. Returns true if it fired.
      */
-    private fun checkBargeIn(samples: FloatArray): Boolean {
+    private fun checkBargeIn(samples: FloatArray, level: Float): Boolean {
         val spoken = speakingWords
         if (spoken !== echoFor) { // a new utterance (or none): start afresh
             echoStream?.release(); echoStream = null
             stopStream?.release(); stopStream = null
             sinceSpeaking.clear()
+            bargeInVad.reset()
             echoFor = spoken
         }
         if (spoken == null) return false
-        val asr = recognizer ?: return false
         sinceSpeaking.addLast(samples)
         while (sinceSpeaking.size > 30) sinceSpeaking.removeFirst() // 3 s
+
+        // The stop keyword model is independent of the English streaming recognizer.
         if (!speakingSaysStop && heardStop(samples)) {
             synchronized(echoLog) { echoLog += "stop [keyword]" }
             val callback = onBargeIn
@@ -590,31 +608,56 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
             if (callback != null) main.post { callback(true) }
             return true
         }
-        val stream = echoStream ?: asr.createStream("").also { echoStream = it }
-        stream.acceptWaveform(samples, SAMPLE_RATE)
-        while (asr.isReady(stream)) asr.decode(stream)
-        val heard = asr.getResult(stream).text
-        lastEchoHeard = heard
-        if (!isBargeIn(heard, spoken)) {
+
+        val asr = recognizer
+        if (asr != null) {
+            val stream = echoStream ?: asr.createStream("").also { echoStream = it }
+            stream.acceptWaveform(samples, SAMPLE_RATE)
+            while (asr.isReady(stream)) asr.decode(stream)
+            val heard = asr.getResult(stream).text
+            lastEchoHeard = heard
+            if (isBargeIn(heard, spoken)) {
+                synchronized(echoLog) { echoLog += "$heard [interrupt]" }
+                val callback = onBargeIn
+                synchronized(lock) {
+                    afterWake.clear()
+                    afterWake.addAll(sinceSpeaking) // echo is stripped later for the streaming recognizer
+                    capturing = true
+                    echoToStrip = spoken
+                }
+                speakingWords = null
+                onBargeIn = null
+                speechSinceWake = true
+                if (callback != null) main.post { callback(false) }
+                return true
+            }
             if (asr.isEndpoint(stream)) {
                 if (heard.isNotBlank()) synchronized(echoLog) { echoLog += heard; if (echoLog.size > 20) echoLog.removeAt(0) }
                 asr.reset(stream)
             }
-            return false
         }
-        synchronized(echoLog) { echoLog += "$heard [interrupt]" }
-        val callback = onBargeIn
-        synchronized(lock) {
-            afterWake.clear()
-            afterWake.addAll(sinceSpeaking) // what they've said so far (with some of Jarvis's echo, stripped later)
-            capturing = true
-            echoToStrip = spoken
+
+        // Persian is not reliably transcribed by the bundled English streaming model. When the
+        // verified Persian offline model is installed, use AEC-backed speech onset as a fallback;
+        // the captured pre-roll is then decoded by PersianOfflineAsr after Jarvis stops speaking.
+        if (persianBargeInEnabled && captureForOfflineAsr && echoCancellationActive &&
+            bargeInVad.observe(level, noiseFloor, gain)
+        ) {
+            synchronized(echoLog) { echoLog += "[Persian speech-onset interrupt]" }
+            val callback = onBargeIn
+            synchronized(lock) {
+                afterWake.clear()
+                afterWake.addAll(sinceSpeaking)
+                capturing = true
+                echoToStrip = null
+            }
+            speakingWords = null
+            onBargeIn = null
+            speechSinceWake = true
+            if (callback != null) main.post { callback(false) }
+            return true
         }
-        speakingWords = null
-        onBargeIn = null
-        speechSinceWake = true
-        if (callback != null) main.post { callback(false) }
-        return true
+        return false
     }
 
     private fun heardStop(samples: FloatArray): Boolean {

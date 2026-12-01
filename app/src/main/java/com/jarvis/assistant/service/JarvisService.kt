@@ -370,7 +370,8 @@ class JarvisService : Service() {
         if (!settings.voiceEnabled) { main.post(then); return }
         if (locked && text != UNLOCK_PROMPT) { main.post(then); return }
         val id = ++speechId
-        val bargeIn = interruptible && settings.interruptByTalking && voice.canTranscribe && voice.isListening
+        voice.persianBargeInEnabled = settings.speechLanguage == "fa"
+        val bargeIn = interruptible && settings.interruptByTalking && voice.canDetectBargeIn && voice.isListening
         if (bargeIn) voice.listenWhileSpeaking(text) { stop -> onBargeIn(stop) } else voice.muted = true
         afterSpeech = {
             voice.stopListeningWhileSpeaking()

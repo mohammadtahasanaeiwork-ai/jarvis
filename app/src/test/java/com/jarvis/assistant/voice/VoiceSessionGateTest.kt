@@ -47,3 +47,46 @@ class VoiceSessionGateTest {
         assertTrue(gate.isCurrent(next))
     }
 }
+
+
+class BargeInVadTest {
+    @Test
+    fun requiresSeveralConsecutiveSpeechFrames() {
+        val vad = BargeInVad(requiredFrames = 3)
+
+        assertFalse(vad.observe(0.05f, 0.001f, 1f))
+        assertFalse(vad.observe(0.05f, 0.001f, 1f))
+        assertTrue(vad.observe(0.05f, 0.001f, 1f))
+    }
+
+    @Test
+    fun aQuietFrameResetsTheSpeechCandidate() {
+        val vad = BargeInVad(requiredFrames = 3)
+
+        assertFalse(vad.observe(0.05f, 0.001f, 1f))
+        assertFalse(vad.observe(0.00f, 0.001f, 1f))
+        assertFalse(vad.observe(0.05f, 0.001f, 1f))
+        assertFalse(vad.observe(0.05f, 0.001f, 1f))
+        assertTrue(vad.observe(0.05f, 0.001f, 1f))
+    }
+
+    @Test
+    fun thresholdTracksRoomNoiseAndMicrophoneGain() {
+        val vad = BargeInVad(requiredFrames = 2)
+
+        assertFalse(vad.observe(0.05f, 0.01f, 2f))
+        assertFalse(vad.observe(0.05f, 0.01f, 2f))
+        assertFalse(vad.observe(0.09f, 0.01f, 2f))
+        assertTrue(vad.observe(0.09f, 0.01f, 2f))
+    }
+
+    @Test
+    fun resetDropsAnIncompleteCandidate() {
+        val vad = BargeInVad(requiredFrames = 2)
+
+        assertFalse(vad.observe(0.05f, 0.001f, 1f))
+        vad.reset()
+        assertFalse(vad.observe(0.05f, 0.001f, 1f))
+        assertTrue(vad.observe(0.05f, 0.001f, 1f))
+    }
+}
