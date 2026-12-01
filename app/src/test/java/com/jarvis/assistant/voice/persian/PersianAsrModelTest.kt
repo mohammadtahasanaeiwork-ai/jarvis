@@ -11,8 +11,12 @@ class PersianAsrModelTest {
         assertTrue(PersianAsrModel.assets.all { it.downloadUrl.contains(PersianAsrModel.SOURCE_REVISION) })
         assertEquals(115_757_880L, PersianAsrModel.totalBytes)
         assertTrue(PersianAsrModel.assets.all { it.sizeBytes > 0L })
-        assertTrue(PersianAsrModel.assets.filter { it.sha256 != null }.all { it.sha256!!.length == 64 })
-        assertTrue(PersianAsrModel.assets.filter { it.gitBlobSha1 != null }.all { it.gitBlobSha1!!.length == 40 })
+        assertEquals(4, PersianAsrModel.assets.count { it.sha256 != null })
+        assertTrue(PersianAsrModel.assets.all { it.gitBlobSha1 == null })
+        assertEquals(
+            "435f9e09a290c764670044e54c2450670fc2eab50176cd912734fa6f92ab166f",
+            PersianAsrModel.assets.single { it.fileName == "tokens.txt" }.sha256,
+        )
     }
 
     @Test

@@ -33,7 +33,7 @@ object PersianAsrModel {
         Asset("encoder.int8.onnx", 113_609_320L, sha256 = "08735923618e196bd093b369f6843c8a390a6113a391e7b7095115582fd2cd27"),
         Asset("decoder.int8.onnx", 1_736_806L, sha256 = "9d4ad2da0335d86d8638ff026e6b37247d97df940af6ad40bba671af5fd4aa9d"),
         Asset("joiner.int8.onnx", 398_795L, sha256 = "a2a4a30585dc53e46afafd03690181107a610f67ff0e29cab460ec16df5cc00b"),
-        Asset("tokens.txt", 12_959L, gitBlobSha1 = "055891257377d4268ef8373291981802ab815998"),
+        Asset("tokens.txt", 12_959L, sha256 = "435f9e09a290c764670044e54c2450670fc2eab50176cd912734fa6f92ab166f"),
     )
 
     val totalBytes: Long get() = assets.sumOf { it.sizeBytes }

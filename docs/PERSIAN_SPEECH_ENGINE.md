@@ -100,7 +100,7 @@ The following revisions are immutable source pins discovered from the model file
 - `encoder.int8.onnx`: 114 MB; SHA-256 `08735923618e196bd093b369f6843c8a390a6113a391e7b7095115582fd2cd27`
 - `decoder.int8.onnx`: 1.74 MB; SHA-256 `9d4ad2da0335d86d8638ff026e6b37247d97df940af6ad40bba671af5fd4aa9d`
 - `joiner.int8.onnx`: 399 kB; SHA-256 `a2a4a30585dc53e46afafd03690181107a610f67ff0e29cab460ec16df5cc00b`
-- `tokens.txt`: 13 kB; SHA-256 still to be computed from the pinned revision.
+- `tokens.txt`: 12,959 bytes; SHA-256 `435f9e09a290c764670044e54c2450670fc2eab50176cd912734fa6f92ab166f` (verified against the pinned Git blob identity).
 - The model card's newer post-processing update is separate from the pinned model-weight revision. Do not silently mix files from different revisions.
 - This is an utterance-level OfflineRecognizer model, not a streaming recognizer. Use bounded audio capture and background decoding; retain the existing English wake-word model separately.
 
