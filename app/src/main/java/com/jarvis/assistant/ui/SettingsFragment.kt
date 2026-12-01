@@ -24,6 +24,8 @@ import com.jarvis.assistant.Settings
 import com.jarvis.assistant.databinding.FragmentSettingsBinding
 import com.jarvis.assistant.voice.Kokoro
 import com.jarvis.assistant.voice.Speaker
+import com.jarvis.assistant.voice.TinyAvaTts
+import com.jarvis.assistant.voice.persian.TinyAvaModel
 
 class SettingsFragment : Fragment() {
 
@@ -57,6 +59,13 @@ class SettingsFragment : Fragment() {
             showVoiceSection()
         }
         refreshers += Setup.bindRows(activity, ui.kokoroRow, listOf(Setup.Item.VOICE))
+        refreshers += Setup.bindRows(activity, ui.persianVoiceRow, listOf(Setup.Item.PERSIAN_VOICE))
+        ui.persianVoiceChips.addChoice(getString(R.string.voice_mana), TinyAvaModel.VOICE_MANA.toString())
+        ui.persianVoiceChips.addChoice(getString(R.string.voice_parisa), TinyAvaModel.VOICE_PARISA.toString())
+        ui.persianVoiceChips.select(settings.persianSpeaker.toString())
+        ui.persianVoiceChips.setOnCheckedStateChangeListener { _, _ ->
+            ui.persianVoiceChips.selectedTag?.toIntOrNull()?.let { settings.persianSpeaker = it }
+        }
         KOKORO_VOICES.forEach { ui.voiceChips.addChoice("${it.name} · ${if (it.accent.startsWith("British")) "UK" else "US"}", it.sid.toString()) }
         ui.voiceChips.select(settings.kokoroSpeaker.toString())
         ui.voiceChips.setOnCheckedStateChangeListener { _, _ ->
@@ -199,7 +208,10 @@ class SettingsFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        Kokoro.warmUp(requireContext()) // so Preview responds quickly
+        if (settings.voiceEngine != "system") {
+            if (settings.speechLanguage == "fa" && TinyAvaTts.isInstalled(requireContext())) TinyAvaTts.warmUp(requireContext())
+            if (settings.speechLanguage != "hi" && Kokoro.isInstalled(requireContext())) Kokoro.warmUp(requireContext())
+        }
         Downloads.listen(onDownload)
         refreshers.forEach { it() }
     }
@@ -208,7 +220,7 @@ class SettingsFragment : Fragment() {
         super.onPause()
         Downloads.unlisten(onDownload)
         if (_ui == null) return
-        if (settings.voiceEngine == "kokoro") Kokoro.prerender(requireContext(), settings.kokoroSpeaker, settings.voiceSpeed)
+        if (settings.voiceEngine == "kokoro" && settings.speechLanguage == "en") Kokoro.prerender(requireContext(), settings.kokoroSpeaker, settings.voiceSpeed)
         saveCloudFields()
         settings.personalNotes = ui.notes.text.toString()
         settings.appTips = ui.appTips.text.toString()
@@ -267,11 +279,18 @@ class SettingsFragment : Fragment() {
             Toast.makeText(requireContext(), getString(R.string.add_key_first, cloud.name), Toast.LENGTH_SHORT).show()
             return
         }
-        if (settings.voiceEngine == "kokoro" && !Kokoro.isInstalled(requireContext())) {
-            Toast.makeText(requireContext(), getString(R.string.kokoro_not_downloaded), Toast.LENGTH_SHORT).show()
+        if (settings.voiceEngine == "kokoro") {
+            if (settings.speechLanguage == "fa" && !TinyAvaTts.isInstalled(requireContext())) {
+                Toast.makeText(requireContext(), getString(R.string.persian_voice_not_downloaded), Toast.LENGTH_SHORT).show()
+            } else if (settings.speechLanguage != "fa" && !Kokoro.isInstalled(requireContext())) {
+                Toast.makeText(requireContext(), getString(R.string.kokoro_not_downloaded), Toast.LENGTH_SHORT).show()
+            }
         }
         val voice = when {
-            cloud != null -> "${cloud.name}"
+            cloud != null -> cloud.name
+            settings.speechLanguage == "fa" -> getString(
+                if (settings.persianSpeaker == TinyAvaModel.VOICE_PARISA) R.string.voice_parisa else R.string.voice_mana
+            )
             else -> KOKORO_VOICES.firstOrNull { it.sid == settings.kokoroSpeaker }?.name ?: "Jarvis"
         }
         ui.previewButton.isEnabled = false
@@ -289,11 +308,14 @@ class SettingsFragment : Fragment() {
                 // If the voice had a problem, say so here rather than failing silently.
                 val error = speaker.lastError
                 // A voice that can't keep up with its own speech has to pause; say why.
-                val factor = Kokoro.realTimeFactor?.takeIf { cloud == null && error == null && settings.voiceEngine == "kokoro" && it > 1.1f }
+                val factor = (if (settings.speechLanguage == "fa") TinyAvaTts.realTimeFactor else Kokoro.realTimeFactor)
+                    ?.takeIf { cloud == null && error == null && settings.voiceEngine == "kokoro" && it > 1.1f }
                 it.voiceError.visibility = if (error != null || factor != null) View.VISIBLE else View.GONE
                 it.voiceError.text = when {
+                    factor != null && settings.speechLanguage == "fa" -> it.root.context.getString(R.string.tiny_ava_slow, factor)
                     factor != null -> it.root.context.getString(R.string.kokoro_slow, factor)
                     cloud != null -> it.root.context.getString(R.string.played_backup, error)
+                    settings.speechLanguage == "fa" -> it.root.context.getString(R.string.persian_voice_problem, error)
                     else -> it.root.context.getString(R.string.kokoro_problem, error)
                 }
             }
