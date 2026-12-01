@@ -265,9 +265,9 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
      * within [silenceTimeoutMs]. Requires the speech model ([canTranscribe]).
      */
     fun listenForCommand(silenceTimeoutMs: Long = 7000, onResult: (String?) -> Unit) {
-        val token = sessionGate.begin()
-        val asr = recognizer ?: run { if (sessionGate.isCurrent(token)) onResult(null); return }
+        val asr = recognizer ?: run { cancelCommand(); onResult(null); return }
         synchronized(lock) {
+            val token = sessionGate.begin()
             command?.stream?.release()
             persianCommand = null
             command = CommandSession(token, asr.createStream(""), silenceTimeoutMs, onResult, echoToStrip, capturedPhrase).apply {
@@ -292,9 +292,9 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
 
     /** Uses the existing microphone stream so speech immediately following the wake word is not lost. */
     fun listenForPersianCommand(asr: PersianOfflineAsr, silenceTimeoutMs: Long = 7000, onResult: (String?) -> Unit) {
-        val token = sessionGate.begin()
-        if (!asr.canTranscribe) { if (sessionGate.isCurrent(token)) onResult(null); return }
+        if (!asr.canTranscribe) { cancelCommand(); onResult(null); return }
         synchronized(lock) {
+            val token = sessionGate.begin()
             command?.stream?.release()
             command = null
             val session = PersianCommandSession(token, asr, silenceTimeoutMs, onResult, capturedPhrase)
@@ -311,8 +311,8 @@ class VoiceInput(private val context: Context, private val onWake: () -> Unit) {
     }
 
     fun cancelCommand() {
-        sessionGate.cancel()
         synchronized(lock) {
+            sessionGate.cancel()
             command?.stream?.release()
             command = null
             persianCommand = null
