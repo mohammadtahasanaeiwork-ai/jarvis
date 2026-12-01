@@ -46,21 +46,34 @@ object ModelDownloader {
      * byte length, then atomically installs the complete model directory.
      */
     fun downloadTinyAva(context: Context, progress: (Int) -> Unit) {
+        if (TinyAvaModel.verifyInstalled(context)) {
+            progress(100)
+            return
+        }
+
         val totalBytes = TinyAvaModel.assets.sumOf { it.sizeBytes }
         requireAvailableStorage(context, totalBytes)
 
         val target = TinyAvaModel.directory(context)
         val staging = File(target.parentFile, target.name + ".new")
         val backup = File(target.parentFile, target.name + ".old")
-        staging.deleteRecursively()
-        if (!staging.mkdirs()) throw IOException("Could not create Tiny-Ava staging directory")
+        if (!staging.exists() && !staging.mkdirs()) {
+            throw IOException("Could not create Tiny-Ava staging directory")
+        }
         var completedBytes = 0L
         var backupCreated = false
         var newModelInstalled = false
+        var installationComplete = false
         try {
             for (asset in TinyAvaModel.assets) {
                 val destination = File(staging, asset.fileName)
-                downloadVerifiedAsset(asset, destination) { currentBytes ->
+                if (TinyAvaModel.verifyAsset(asset, destination)) {
+                    completedBytes += asset.sizeBytes
+                    progress((completedBytes * 95L / totalBytes).toInt().coerceIn(0, 95))
+                    continue
+                }
+                destination.delete()
+                downloadVerifiedTinyAvaAsset(asset, destination) { currentBytes ->
                     val percent = ((completedBytes + currentBytes) * 95L / totalBytes).toInt()
                     progress(percent.coerceIn(0, 95))
                 }
@@ -75,17 +88,117 @@ object ModelDownloader {
             }
             if (!staging.renameTo(target)) throw IOException("Could not atomically install Tiny-Ava")
             newModelInstalled = true
-            if (!TinyAvaModel.verifyInstalled(context)) throw IOException("Installed Tiny-Ava files failed final content-integrity verification")
+            if (!TinyAvaModel.verifyInstalled(context)) {
+                throw IOException("Installed Tiny-Ava files failed final content-integrity verification")
+            }
 
             if (backupCreated) backup.deleteRecursively()
+            installationComplete = true
             progress(100)
         } catch (error: Throwable) {
             if (newModelInstalled) target.deleteRecursively()
             if (backupCreated && backup.exists()) backup.renameTo(target)
             throw error
         } finally {
-            staging.deleteRecursively()
-            if (backup.exists() && target.exists()) backup.deleteRecursively()
+            // Keep staged files and .part downloads after network failures so the next attempt resumes.
+            if (installationComplete) staging.deleteRecursively()
+            if (installationComplete && backup.exists()) backup.deleteRecursively()
+        }
+    }
+
+    /** Testable HTTP Range downloader. Partial bytes are retained only until content verification succeeds. */
+    internal fun downloadVerifiedTinyAvaAsset(
+        asset: TinyAvaModel.Asset,
+        destination: File,
+        client: OkHttpClient = tinyAvaHttp,
+        url: String = asset.downloadUrl,
+        progress: (Long) -> Unit = {},
+    ) {
+        destination.parentFile?.mkdirs()
+        val part = File(destination.parentFile, destination.name + ".part")
+        var offset = part.length()
+        if (offset > asset.sizeBytes) {
+            part.delete()
+            offset = 0L
+        }
+        if (offset == asset.sizeBytes) {
+            if (TinyAvaModel.verifyAsset(asset, part)) {
+                destination.delete()
+                if (!part.renameTo(destination)) throw IOException("Could not finalize Tiny-Ava asset ${asset.fileName}")
+                progress(asset.sizeBytes)
+                return
+            }
+            part.delete()
+            offset = 0L
+        }
+
+        var digest = GitBlobSha1.newDigest(asset.sizeBytes)
+        if (offset > 0L) {
+            FileInputStream(part).buffered().use { input ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+        }
+
+        val request = Request.Builder().url(url).apply {
+            if (offset > 0L) header("Range", "bytes=$offset-")
+        }.build()
+
+        client.newCall(request).execute().use { response ->
+            val append = offset > 0L && response.code == 206
+            if (append) {
+                val contentRange = response.header("Content-Range").orEmpty()
+                if (!contentRange.startsWith("bytes $offset-")) {
+                    throw IOException("Tiny-Ava server returned an invalid Content-Range")
+                }
+            } else if (response.code == 200) {
+                // A server that ignores Range requires a clean restart, never an append.
+                offset = 0L
+                digest = GitBlobSha1.newDigest(asset.sizeBytes)
+            } else {
+                throw IOException("Tiny-Ava download failed: HTTP ${response.code}")
+            }
+
+            val body = response.body ?: throw IOException("Tiny-Ava download returned an empty body")
+            val expectedResponseBytes = asset.sizeBytes - offset
+            val contentLength = body.contentLength()
+            if (contentLength >= 0L && contentLength != expectedResponseBytes) {
+                throw IOException("Unexpected response length for ${asset.fileName}")
+            }
+
+            var downloaded = offset
+            FileOutputStream(part, append).use { output ->
+                val input = body.byteStream()
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    downloaded += count
+                    if (downloaded > asset.sizeBytes) {
+                        throw IOException("Tiny-Ava asset is larger than expected: ${asset.fileName}")
+                    }
+                    digest.update(buffer, 0, count)
+                    output.write(buffer, 0, count)
+                    progress(downloaded)
+                }
+                output.flush()
+                output.fd.sync()
+            }
+
+            if (downloaded != asset.sizeBytes) {
+                throw IOException("Incomplete Tiny-Ava asset ${asset.fileName}; partial data retained for resume")
+            }
+            val actualHash = GitBlobSha1.toHex(digest.digest())
+            if (!actualHash.equals(asset.gitBlobSha1, ignoreCase = true)) {
+                part.delete()
+                throw IOException("Integrity check failed for Tiny-Ava asset ${asset.fileName}")
+            }
+            destination.delete()
+            if (!part.renameTo(destination)) throw IOException("Could not finalize Tiny-Ava asset ${asset.fileName}")
         }
     }
 
