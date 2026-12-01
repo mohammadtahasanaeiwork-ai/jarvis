@@ -45,7 +45,7 @@ def main():
         fail(f"Native provenance manifest is missing: {MANIFEST}")
     values = lock_values()
     manifest = json.loads(MANIFEST.read_text())
-    expected_abis = values["ABIS"].split()
+    expected_abis = values["ABIS"].split(",")
     if manifest.get("schema") != int(values["NATIVE_CACHE_SCHEMA"]):
         fail("Native cache schema does not match native-runtime.lock")
     if manifest.get("source_commit") != values["LLAMA_CPP_COMMIT"]:
@@ -62,7 +62,7 @@ def main():
     ndk_properties = ndk / "source.properties"
     if not ndk_properties.is_file():
         fail(f"Pinned NDK is missing: {ndk_properties}")
-    ndk_match = re.search(r"^Pkg.Revision\\s*=\\s*(.+)$", ndk_properties.read_text(), re.M)
+    ndk_match = re.search(r"^Pkg.Revision\s*=\s*(.+)$", ndk_properties.read_text(), re.M)
     if not ndk_match or ndk_match.group(1).strip() != values["ANDROID_NDK_VERSION"]:
         fail("Installed Android NDK version does not match native-runtime.lock")
     cmake = os.environ.get("CMAKE_EXECUTABLE", str(Path(os.environ.get("ANDROID_HOME", "")) / "cmake" / values["CMAKE_VERSION"] / "bin/cmake"))

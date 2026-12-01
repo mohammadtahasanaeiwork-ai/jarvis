@@ -12,7 +12,7 @@ CMAKE="${CMAKE_EXECUTABLE:-$ANDROID_HOME/cmake/$CMAKE_VERSION/bin/cmake}"
 
 if [[ "${NATIVE_CLEAN_BUILD:-false}" == "true" ]]; then
   rm -rf "$WORK" "$ROOT/build/native-runtime-manifest.json"
-  for abi in $ABIS; do rm -f "$ROOT/app/src/main/jniLibs/$abi/libllama_server.so"; done
+  for abi in ${ABIS//,/ }; do rm -f "$ROOT/app/src/main/jniLibs/$abi/libllama_server.so"; done
 fi
 
 if [[ ! -f "$NDK/source.properties" || ! -f "$NDK/build/cmake/android.toolchain.cmake" ]]; then
@@ -71,7 +71,7 @@ build_abi() (
   echo "Built $abi: $(stat -c '%s bytes' "$out")"
 )
 
-for abi in $ABIS; do build_abi "$abi"; done
+for abi in ${ABIS//,/ }; do build_abi "$abi"; done
 
 python3 - "$ROOT" <<'PY'
 import hashlib, json, os, re, subprocess, sys
@@ -94,7 +94,7 @@ ndk_props = (ndk / "source.properties").read_text()
 ndk_version = re.search(r"^Pkg.Revision\s*=\s*(.+)$", ndk_props, re.M).group(1).strip()
 cmake = os.environ.get("CMAKE_EXECUTABLE", str(Path(os.environ["ANDROID_HOME"]) / "cmake" / values["CMAKE_VERSION"] / "bin/cmake"))
 cmake_version = subprocess.check_output([cmake, "--version"], text=True).splitlines()[0].split()[-1]
-abis = values["ABIS"].split()
+abis = values["ABIS"].split(",")
 libraries = {}
 for abi in abis:
     path = root / "app/src/main/jniLibs" / abi / "libllama_server.so"
