@@ -958,3 +958,14 @@ Inspect CI #161 run `46718747531`. Confirm that the storage-probe failure is res
 - **CI acceptance:** failed transcript-quality assertion in #165.
 - **Parity harness:** committed, awaiting a genuine CI run.
 - **Device verified:** none for the Persian real-model ASR/TTS path.
+
+
+## 31. Manual real-ASR workflow dispatch option — 2026-12-13
+
+- Added `workflow_dispatch.inputs.run_real_persian_asr` (default false) to `.github/workflows/ci.yml`. When explicitly enabled, the manual workflow run executes the same pinned fixture setup, Python sherpa 2.0.1 installation, real Kotlin Zipformer inference, Kotlin/Python waveform and transcript parity diagnostic, and report upload used by the push-gated test.
+- `clean_native` remains false by default; the parity run should restore the verified native runtime cache and must not trigger an unnecessary llama.cpp rebuild.
+- Attempted to dispatch the workflow through the authenticated GitHub browser profile. The browser automation did **not** start: its TinyFish wallet returned an insufficient-balance refusal (balance `-$1.72`). No workflow run was created by that attempt.
+- The user can either restore the browser-automation wallet using the checkout link supplied in the conversation and ask for the dispatch to be retried, or manually open the repository's Actions > CI workflow, select branch `persian-support`, set `run_real_persian_asr=true`, leave `clean_native=false`, and click **Run workflow**.
+- As of this check, GitHub's Actions API still returns CI #165 as the latest visible run. Do not assign a CI #166/#167 result to the parity harness until a run URL and exact head SHA are visible.
+- Latest source/workflow change before this docs update: `9ff9e9ee3f04a450d290946d85940aa86b3063af` (`ci: allow manual real Persian ASR validation`). The manual trigger itself is committed but not executed.
+- **Next action:** execute the manual real-ASR workflow on `persian-support` with `run_real_persian_asr=true` and `clean_native=false`; inspect its waveform delta, raw Python/Kotlin outputs, XML report, then fix the actual mismatch without weakening the model-card assertion.
