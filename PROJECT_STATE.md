@@ -909,3 +909,52 @@ Inspect CI #161 run `46718747531`. Confirm that the storage-probe failure is res
 - CI #164 for the intermediate source-only commit was cancelled when the follow-up test commit arrived. CI #165 [run 46722312082](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46722312082), exact head SHA `baa7019c3eede72ef070e7fae879dd373f808f3b`, is the active validation run. At checkpoint time it was still `in_progress` during native toolchain setup. Do not start another app-code push while it runs.
 - This is a controlled parity experiment, not yet a confirmed accuracy fix. Keep the reference-based real ASR test unchanged. After #165 finishes, inspect whether the dedicated real-inference steps ran, then compare its exact transcript and elapsed time against CI #162. If the output is still inaccurate, investigate waveform/input scaling and sherpa model/API behavior rather than loosening acceptance assertions.
 - Current branch head at this checkpoint: `baa7019c3eede72ef070e7fae879dd373f808f3b`. This documentation checkpoint itself will be a docs-only commit and is excluded from app CI by the workflow's path filters.
+
+
+## 30. Live recovery and Kotlin/Python ASR parity investigation — 2026-12-13
+
+### Live repository and CI audit
+
+- Re-read this file from the live canonical `persian-support` branch. The prior checkpoint stopped at CI #165; its recorded state was stale.
+- GitHub branch head before this documentation update: `deab2b8183b1bdcf192e7bc6f822cf919c8f129d`.
+- The live Actions runs endpoint reports 163 total workflow runs and latest visible Push run #165. No CI #166 or #167 is visible in the repository's current Actions response. Do not treat the user's earlier CI #167 reference as verified until its run URL/SHA appears in this repository.
+- Current latest application/test change is the parity harness described below. No new Actions run has yet been returned for these API-created commits; this is **not** a CI pass. A genuine push/workflow execution is still required.
+
+### Exact CI #165 result
+
+- CI #165: [run 46722312082](https://github.com/mohammadtahasanaeiwork-ai/jarvis/actions/runs/46722312082), commit `baa7019c3eede72ef070e7fae879dd373f808f3b`, conclusion **failure**.
+- Native runtime cache validation and Debug APK build/ABI validation succeeded. Real Persian test fixtures downloaded successfully.
+- The real Persian Zipformer test executed and reached inference; it failed at `PersianRealEngineTest.kt:191` on transcript content. Unit tests/lint were skipped after this opt-in integration task failed.
+- Exact report artifact: `real-persian-asr-test-report`, artifact ID `15527871928`, SHA-256 `0649cbee56f65b439d25a3f1fd1e3bff86036432277e06ab8a9d95fd4bc55b0e`.
+- Exact raw/post-processed transcript from the report: `شکلات داغ در حد سانداره‌ای بلژیکی از آبیگاه گران‌قیمت ولی آنیمون باشند`.
+- Decode time was 274 ms for the 12.12-second fixture on GitHub's Linux runner; this is not a Poco X5 Pro latency measurement.
+- CI #165 confirms model download, SHA-256 verification, JNI model load and Persian text generation. It does **not** pass transcript-quality acceptance.
+
+### Source changes committed for the next diagnostic run
+
+- `a895c0ec3cc934718e8374d773f6c5f14e94aefc`: added a Kotlin/Python reference-parity harness to the same canonical branch.
+- `774843830deb12ebc1b813fa6d6254621983e4ea` and `deab2b8183b1bdcf192e7bc6f822cf919c8f129d`: pinned and robustly checked the Python sherpa package version.
+- Changed files:
+  - `app/src/test/java/com/jarvis/assistant/PersianRealEngineTest.kt`: copies the verified model files into the CI fixture directory, saves the Kotlin-decoded Float32 waveform, and records raw Kotlin/JNI inference separately from the app's Persian typography post-processor.
+  - `.github/workflows/ci.yml`: installs `sherpa-onnx==2.0.1` and runs the parity diagnostic even when the Kotlin integration assertion fails.
+  - `scripts/verify-real-persian-asr-parity.py`: checks sample waveform parity against Python soundfile, runs the same pinned model/config through Python sherpa, compares raw Kotlin/Python output, and checks the published reference words.
+- These source changes are **not CI-verified yet**. The GitHub Actions read endpoint has not returned a run for these commits; do not claim that the diagnostic compiles or passes.
+
+### Evidence-based next action
+
+1. Trigger a genuine Push CI for the current canonical head so the new parity harness runs. If the GitHub App API write did not emit a Push event, use the repository's normal authenticated Git push or Actions UI; do not create another long-lived branch.
+2. Inspect the Python/Kotlin parity result:
+   - If decoded waveforms differ, fix the WAV parser/conversion.
+   - If waveforms match but raw transcripts differ, inspect Kotlin/JNI configuration or runtime binding.
+   - If both engines agree but both miss the published sample transcript, investigate the pinned model revision/runtime and compare the exact upstream inference environment before changing the model or acceptance criteria.
+3. Keep the reference-based ASR quality assertion intact. Do not weaken it to make CI green.
+4. After the ASR root cause is fixed and real inference passes, add the separate real Tiny-Ava TTS inference test, then proceed to Poco X5 Pro device validation.
+5. No physical-device ASR/TTS, Qwen inference, clean install, release signing/update, accessibility or background-stability validation is newly established by this session.
+
+### Current evidence classification
+
+- **Implemented in source:** pinned Persian Zipformer downloader/integrity path, utterance-level Kotlin recognizer, and new dual-runtime parity diagnostic.
+- **CI verified:** CI #165 downloaded and verified the model, loaded JNI and produced Persian text.
+- **CI acceptance:** failed transcript-quality assertion in #165.
+- **Parity harness:** committed, awaiting a genuine CI run.
+- **Device verified:** none for the Persian real-model ASR/TTS path.
