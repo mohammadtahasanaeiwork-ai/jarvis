@@ -9,6 +9,9 @@ import numpy as np
 import sherpa_onnx
 import soundfile as sf
 
+if getattr(sherpa_onnx, "__version__", None) != "2.0.1":
+    raise SystemExit(f"Expected sherpa-onnx 2.0.1, got {getattr(sherpa_onnx, '__version__', 'unknown')}")
+
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_DIR = ROOT / "test-native" / "models" / "persian"
 SAMPLE = MODEL_DIR / "sample.wav"
