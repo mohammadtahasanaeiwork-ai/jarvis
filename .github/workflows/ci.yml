@@ -17,6 +17,11 @@ on:
         required: false
         default: false
         type: boolean
+      run_real_persian_asr:
+        description: Run the pinned real Persian ASR inference and Kotlin/Python parity diagnostic
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -145,20 +150,20 @@ jobs:
           retention-days: 14
 
       - name: Set up real Persian ASR test fixtures
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[real-persian-asr]')
+        if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[real-persian-asr]')) || (github.event_name == 'workflow_dispatch' && inputs.run_real_persian_asr == true)
         run: bash scripts/setup-real-persian-asr.sh
 
       - name: Install pinned Python sherpa reference runtime
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[real-persian-asr]')
+        if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[real-persian-asr]')) || (github.event_name == 'workflow_dispatch' && inputs.run_real_persian_asr == true)
         run: python3 -m pip install --disable-pip-version-check "sherpa-onnx==2.0.1" "soundfile==0.13.1"
 
       - name: Run real Persian Zipformer inference
         id: real-persian-asr
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[real-persian-asr]')
+        if: (github.event_name == 'push' && contains(github.event.head_commit.message, '[real-persian-asr]')) || (github.event_name == 'workflow_dispatch' && inputs.run_real_persian_asr == true)
         run: ./gradlew testDebugUnitTest -PrealPersian
 
       - name: Compare Kotlin and Python Persian ASR reference
-        if: always() && github.event_name == 'push' && contains(github.event.head_commit.message, '[real-persian-asr]')
+        if: always() && ((github.event_name == 'push' && contains(github.event.head_commit.message, '[real-persian-asr]')) || (github.event_name == 'workflow_dispatch' && inputs.run_real_persian_asr == true))
         run: python3 scripts/verify-real-persian-asr-parity.py
 
       - name: Upload real Persian ASR test report
