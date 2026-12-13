@@ -6,6 +6,11 @@ import androidx.test.core.app.ApplicationProvider
 import com.jarvis.assistant.voice.ModelDownloader
 import com.jarvis.assistant.voice.PersianOfflineAsr
 import com.jarvis.assistant.voice.persian.PersianAsrModel
+import com.k2fsa.sherpa.onnx.FeatureConfig
+import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -17,6 +22,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.time.Duration
 
 /**
@@ -142,6 +149,39 @@ class PersianRealEngineTest {
         }
     }
 
+    private fun transcribeRawWithSherpa(samples: FloatArray): String {
+        val dir = File(native, "models/persian")
+        val recognizer = OfflineRecognizer(
+            config = OfflineRecognizerConfig(
+                featConfig = FeatureConfig(
+                    sampleRate = PersianAsrModel.SAMPLE_RATE,
+                    featureDim = PersianAsrModel.FEATURE_DIM,
+                ),
+                modelConfig = OfflineModelConfig(
+                    transducer = OfflineTransducerModelConfig(
+                        encoder = File(dir, "encoder.int8.onnx").absolutePath,
+                        decoder = File(dir, "decoder.int8.onnx").absolutePath,
+                        joiner = File(dir, "joiner.int8.onnx").absolutePath,
+                    ),
+                    tokens = File(dir, "tokens.txt").absolutePath,
+                    numThreads = PersianAsrModel.NUM_THREADS,
+                    modelType = "transducer",
+                ),
+                decodingMethod = PersianAsrModel.DECODING_METHOD,
+                maxActivePaths = PersianAsrModel.MAX_ACTIVE_PATHS,
+            ),
+        )
+        val stream = recognizer.createStream()
+        try {
+            stream.acceptWaveform(samples, PersianAsrModel.SAMPLE_RATE)
+            recognizer.decode(stream)
+            return recognizer.getResult(stream).text
+        } finally {
+            stream.release()
+            recognizer.release()
+        }
+    }
+
     @Test
     fun realZipformerLoadsAndTranscribesPinnedPersianSpeech() {
         var lastProgress = -1
@@ -158,7 +198,21 @@ class PersianRealEngineTest {
         )
         assertTrue("downloaded Persian ASR assets failed SHA-256 verification", PersianAsrModel.verifyInstalled(context))
 
+        val referenceModelDir = File(native, "models/persian").apply { mkdirs() }
+        PersianAsrModel.assets.forEach { asset ->
+            PersianAsrModel.file(context, asset).copyTo(File(referenceModelDir, asset.fileName), overwrite = true)
+        }
+
         val samples = readPcm16Mono16k(sample)
+        val sampleBytes = ByteBuffer.allocate(samples.size * java.lang.Float.BYTES).order(ByteOrder.LITTLE_ENDIAN)
+        samples.forEach { sampleBytes.putFloat(it) }
+        File(referenceModelDir, "kotlin-decoded-samples.f32le").writeBytes(sampleBytes.array())
+
+        // Capture the unprocessed Kotlin/JNI transcript separately from the app wrapper's
+        // Persian typography post-processing so it can be compared with the Python reference.
+        val rawTranscript = transcribeRawWithSherpa(samples)
+        File(referenceModelDir, "kotlin-raw-result.txt").writeText(rawTranscript)
+        println("PERSIAN_ASR_KOTLIN_RAW_RESULT=$rawTranscript")
         assertTrue("sample WAV appears silent", samples.maxOf { kotlin.math.abs(it) } > 0.01f)
 
         val recognizer = PersianOfflineAsr(context)
